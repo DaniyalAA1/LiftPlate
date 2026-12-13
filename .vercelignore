@@ -1,0 +1,6 @@
+# Files Vercel does not need to build the app, so they are not uploaded on deploy.
+.claude
+.claude-sessions
+.githooks
+CLAUDE.md
+PLAN.md

@@ -1,0 +1,9 @@
+dist
+public/data
+scripts/netNutrition/fixtures
+scripts/hallHours/fixtures
+package-lock.json
+.claude
+.claude-sessions
+.githooks
+*.md

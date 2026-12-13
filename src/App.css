@@ -1,0 +1,3521 @@
+:root {
+  /* An 80s Memphis palette: cream paper, ink outlines, and bright pops of color. */
+  --page: #fff6e5;
+  --card: #ffffff;
+  --ink: #1d1a2f;
+  --text: var(--ink);
+  --muted: #5b5670;
+  --line: #ece3d2;
+  /* Outlines of inputs and buttons, at least 3:1 against cards and the page. */
+  --control-border: var(--ink);
+  --pink: #ff3d7f;
+  --teal: #00b8a9;
+  --yellow: #ffd23f;
+  --purple: #7b5cff;
+  --orange: #ff8a3d;
+  --blue: #3d8bff;
+  --green: #3bb273;
+  --accent: var(--pink);
+  --accent-text: var(--ink);
+  --notice: #fff0b3;
+  --notice-text: #5c4400;
+  --error: #c92a2a;
+  --success: #2b8a3e;
+  --heading-font: 'Righteous', system-ui, sans-serif;
+
+  color-scheme: light;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--text);
+  background: #fffdf8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  background-color: var(--page);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cg fill='none' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' opacity='0.28'%3E%3Cpath d='M20 40 q10 -14 20 0 t20 0 t20 0' stroke='%23ff3d7f'/%3E%3Cpath d='M200 30 l16 -26 l16 26 z' stroke='%2300b8a9'/%3E%3Ccircle cx='240' cy='170' r='12' stroke='%237b5cff'/%3E%3Cpath d='M40 210 l10 -10 l10 10 l10 -10 l10 10' stroke='%23ff8a3d'/%3E%3Cpath d='M130 120 h26 M143 107 v26' stroke='%233d8bff'/%3E%3C/g%3E%3Cg fill='%231d1a2f' opacity='0.18'%3E%3Ccircle cx='110' cy='250' r='3'/%3E%3Ccircle cx='124' cy='250' r='3'/%3E%3Ccircle cx='138' cy='250' r='3'/%3E%3Ccircle cx='170' cy='60' r='3'/%3E%3Ccircle cx='184' cy='60' r='3'/%3E%3C/g%3E%3Ccircle cx='80' cy='130' r='9' fill='%23ffd23f' opacity='0.5'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.1 0 0 0 0 0.18 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--heading-font);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  /* Room at the bottom so the tab bar never covers the last card. */
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+}
+
+.install-card {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+}
+
+.install-card p {
+  margin: 0 0 8px;
+}
+
+.install-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+h2 {
+  margin: 32px 0 8px;
+  font-size: 1.2rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+/* Category labels inside a station are little tilted tags. */
+h4 {
+  display: inline-block;
+  margin: 16px 0 4px;
+  padding: 2px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--yellow);
+  transform: rotate(-2deg);
+}
+
+.menu-date {
+  margin: 0;
+  color: var(--muted);
+}
+
+.menu-updated {
+  font-size: 0.85rem;
+}
+
+.hint {
+  margin: 12px 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.notice {
+  margin: 12px 0;
+  padding: 12px;
+  border: 2px dashed var(--ink);
+  border-radius: 14px;
+  background: var(--notice);
+  color: var(--notice-text);
+}
+
+.notice p {
+  margin: 0 0 12px;
+}
+
+button {
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out,
+    background-color 150ms,
+    color 150ms;
+  padding: 0 18px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--card);
+  cursor: pointer;
+}
+
+/* Buttons sink into their shadow under the finger, and lift a little under a mouse. */
+button:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.meal-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.meal-tabs button {
+  flex: 1;
+}
+
+.to-go-switch {
+  margin: 4px 0 8px;
+}
+
+.to-go-switch .hint {
+  margin: 6px 0 0;
+}
+
+.to-go-switch > .link-button {
+  margin-top: 6px;
+}
+
+.segmented {
+  display: flex;
+  gap: 8px;
+}
+
+.segmented button {
+  flex: 1;
+}
+
+.segmented button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--accent);
+}
+
+.meal-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--yellow);
+}
+
+/* The snack counter on the Whole day: − 2 +, with big buttons that are easy to tap. */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stepper button {
+  min-width: 48px;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.stepper button:disabled {
+  opacity: 0.4;
+}
+
+.stepper output {
+  min-width: 2ch;
+  font-size: 1.6rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.day-verdict {
+  font-weight: 700;
+}
+
+.hall-tabs {
+  display: flex;
+  gap: 8px;
+  /* Room for the buttons' shadows, which the scrolling row would otherwise cut off. */
+  margin: 4px -6px 8px;
+  padding: 2px 6px 6px;
+  overflow-x: auto;
+}
+
+.hall-tabs button {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.hall-tabs button[aria-pressed='true'] {
+  color: #ffffff;
+  background: var(--purple);
+}
+
+.usual-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.hall-away {
+  margin: 0 0 8px;
+}
+
+.link-button {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  box-shadow: none !important;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.hall-question {
+  margin: 16px 0;
+  padding: 14px;
+}
+
+.hall-question h2 {
+  margin-top: 0;
+}
+
+.hall-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.station {
+  margin: 12px 0;
+  padding: 0 14px;
+}
+
+/* The station's name sits on a light wash of its own color, with a dot of the full color. */
+.station summary {
+  margin: 0 -14px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--station, var(--line)) 22%, var(--card));
+}
+
+.station[open] summary {
+  border-bottom: 2.5px solid var(--ink);
+  border-radius: 17px 17px 0 0;
+}
+
+.station summary h3::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--station, var(--muted));
+  vertical-align: 1px;
+}
+
+/* A food picture in a soft bubble of the station's color; it wobbles when tapped. */
+.dish-picture {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  font-size: 28px;
+  line-height: 1;
+  background: color-mix(in srgb, var(--station, var(--muted)) 28%, var(--card));
+  transition: transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.item:hover .dish-picture,
+.item:active .dish-picture {
+  transform: scale(1.1) rotate(-6deg);
+}
+
+/* Everything under a dish's name lines up with the name, beside the picture. */
+.item > :not(.item-header) {
+  margin-left: 60px;
+}
+
+.station summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.station summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron that turns to point down when the section opens. */
+.station summary::after,
+.how-calculated summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 200ms ease-out;
+}
+
+.station[open] summary::after,
+.how-calculated[open] summary::after {
+  transform: rotate(45deg);
+}
+
+/* What a section holds glides down into place as it opens. */
+.station[open] > :not(summary),
+.how-calculated[open] > :not(summary) {
+  animation: reveal 220ms ease-out;
+}
+
+.station-count {
+  margin-left: auto;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.station ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.station section:last-child {
+  padding-bottom: 6px;
+}
+
+.item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.item:last-child {
+  border-bottom: none;
+}
+
+.item-name {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+/* The dish name on the left and its Rate button on the right. */
+.item-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.item-header .item-name {
+  flex: 1;
+}
+
+.item-header .small-button {
+  flex-shrink: 0;
+  margin-top: -4px;
+}
+
+.item-serving {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.item-missing {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+}
+
+.fact dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fact dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.app-header {
+  margin-bottom: 4px;
+}
+
+.tab-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 6px 16px env(safe-area-inset-bottom);
+  border-top: 2.5px solid var(--ink);
+  /* See-through, so the page shows faintly behind it as it scrolls. */
+  background: color-mix(in srgb, var(--page) 88%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.tab-bar button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  max-width: 200px;
+  min-height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  box-shadow: none !important;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: transparent;
+}
+
+.tab-bar button[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+/* The chosen tab's icon sits on a colored blob. */
+.tab-bar button[aria-pressed='true'] .tab-icon {
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--yellow);
+}
+
+.tab-icon {
+  width: 34px;
+  height: 30px;
+  padding: 2px 5px;
+  border: 2px solid transparent;
+}
+
+.tab-bar button[aria-pressed='true'] .tab-icon {
+  animation: tab-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Laptops and tablets: the tabs sit under the title and stay at the top while scrolling. */
+@media (min-width: 768px) {
+  main {
+    padding-bottom: 32px;
+  }
+
+  .tab-bar {
+    position: sticky;
+    top: 0;
+    justify-content: flex-start;
+    gap: 4px;
+    margin: 8px -16px 12px;
+    padding: 6px 16px;
+    border-top: none;
+    border-bottom: 2.5px solid var(--ink);
+  }
+
+  .tab-bar button {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 1rem;
+  }
+
+  .tab-icon {
+    width: 30px;
+    height: 26px;
+  }
+}
+
+.screen-left:not([hidden]) {
+  animation: slide-from-left 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.screen-right:not([hidden]) {
+  animation: slide-from-right 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.targets-card,
+.profile-form fieldset {
+  margin: 16px 0;
+  padding: 14px;
+}
+
+.targets-card h2,
+.profile-form h2 {
+  margin-top: 0;
+}
+
+.target-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.target dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.target dd {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.target .target-detail {
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.limits-heading {
+  margin: 16px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.limits-grid .target dd {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.how-calculated {
+  margin-top: 12px;
+}
+
+.how-calculated summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.how-calculated summary::-webkit-details-marker {
+  display: none;
+}
+
+.how-calculated summary::after {
+  margin-left: auto;
+}
+
+.how-calculated ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.how-calculated li {
+  margin-bottom: 6px;
+}
+
+/* Floating the legend puts it inside the card, like the other cards' headings. */
+.profile-form legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.profile-form legend + *,
+.profile-form legend + .buddy + * {
+  clear: both;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 14px 0;
+}
+
+.field-label {
+  font-weight: 600;
+}
+
+.field-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.field-error {
+  font-size: 0.9rem;
+  color: var(--error);
+}
+
+.profile-form input[type='number'],
+.profile-form input[type='date'],
+.profile-form select,
+.profile-form textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--text);
+  background: #fffdf8;
+}
+
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.choice input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.unit-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.primary-button {
+  width: 100%;
+  color: var(--ink);
+  background: var(--accent);
+}
+
+.save-confirmation {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.backup-card {
+  margin: 16px 0;
+  padding: 14px;
+}
+
+.backup-card h2 {
+  margin-top: 0;
+}
+
+.backup-card textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--text);
+  background: #fffdf8;
+}
+
+.backup-code {
+  margin-top: 10px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.restrictions-notice {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--notice);
+  color: var(--notice-text);
+}
+
+.restrictions-notice p {
+  margin: 0 0 8px;
+}
+
+.restrictions-notice p:last-child {
+  margin-bottom: 0;
+}
+
+/* Dimmed with the muted color rather than transparency, so the text stays readable. */
+.item-unfit .item-name,
+.item-unfit .facts dd {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.item-problem {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--error);
+}
+
+.plate-card {
+  margin: 16px 0;
+  padding: 14px;
+}
+
+.plate-card h2 {
+  margin: 0 0 8px;
+}
+
+.plate-option {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px solid var(--line);
+}
+
+.plate-option h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.plate-option-tag {
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.box-section {
+  font-weight: 700;
+}
+
+.plate-option-main {
+  margin: 2px 0 4px;
+  font-size: 0.9rem;
+}
+
+.plate-parts {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.plate-parts li {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto;
+  column-gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plate-role {
+  grid-row: span 2;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.plate-dish,
+.plate-where {
+  grid-column: 2;
+}
+
+.plate-dish {
+  font-weight: 600;
+}
+
+/* Each part's calories, on the right of its two lines. */
+.plate-calories {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.plate-where {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.plate-sodium {
+  margin-bottom: 0;
+}
+
+.rating-card {
+  margin: 16px 0;
+  padding: 14px;
+}
+
+.rating-card h2 {
+  margin: 0 0 4px;
+}
+
+.rating-dishes {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.rating-dishes li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.rating-scale {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 3px;
+  margin: 6px 0;
+}
+
+.rating-scale button {
+  min-height: 40px;
+  padding: 0;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rating-scale button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--yellow);
+}
+
+.rating-scale-ends {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button-row .primary-button {
+  flex: 1;
+}
+
+.eat-button {
+  margin-top: 12px;
+}
+
+.logged-note {
+  margin-top: 12px;
+  font-size: 0.9rem;
+  color: var(--success);
+}
+
+.logged-note p {
+  margin: 0 0 10px;
+}
+
+.item-like {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.small-button {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+}
+
+.meat-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: var(--notice-text);
+  background: var(--notice);
+}
+
+.red-meat-note {
+  margin-bottom: 0;
+}
+
+/* Cards rise into place when they first appear and each time their screen is shown. */
+.station,
+.hall-question,
+.plate-card,
+.rating-card,
+.targets-card,
+.backup-card,
+.profile-form fieldset {
+  animation: rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes tab-pop {
+  40% {
+    transform: scale(1.18);
+  }
+}
+
+/* People who have asked their phone for less motion get the same app, standing still. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Today: what has been eaten, and adding snacks. */
+.screen-middle:not([hidden]) {
+  animation: rise-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.today-card {
+  margin: 16px 0;
+  padding: 14px;
+  animation: rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.today-card h2 {
+  margin: 0 0 8px;
+}
+
+.today-total {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.today-number {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.today-bar {
+  height: 18px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+/* A candy-striped fill that slides toward its new length. */
+.today-bar span {
+  display: block;
+  height: 100%;
+  border-right: 2px solid var(--ink);
+  background: repeating-linear-gradient(-45deg, var(--pink) 0 8px, var(--orange) 8px 16px);
+  transition: width 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.eaten-list {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eaten-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.eaten-name {
+  flex: 1;
+}
+
+.eaten-calories {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Today: how the day splits between meals and snacks. */
+.today-view-switch {
+  margin: 12px 0 0;
+}
+
+.day-split h3 {
+  margin: 14px 0 0;
+}
+
+.split-status {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.split-dishes {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.split-nutrients {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Today: every nutrient eaten so far against the day's target. */
+.day-nutrients h3 {
+  margin: 14px 0 6px;
+}
+
+.nutrient-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nutrient-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  padding: 4px 0;
+}
+
+.nutrient-name {
+  font-weight: 700;
+}
+
+.nutrient-left {
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nutrient-amounts {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.nutrient-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.nutrient-bar span {
+  display: block;
+  height: 100%;
+  background: var(--orange);
+}
+
+.nutrient-over .nutrient-left {
+  color: var(--error);
+}
+
+.nutrient-over .nutrient-bar span {
+  background: var(--error);
+}
+
+.split-planned .eaten-calories,
+.split-planned .eaten-name {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.eaten-list .split-food {
+  padding-left: 14px;
+}
+
+.split-total {
+  margin: 8px 0 12px;
+}
+
+/* This week: one row per day, and the week against the goal. */
+.week-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.week-days {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-day {
+  border-bottom: 1px solid var(--line);
+}
+
+.week-day > .week-day-name,
+.week-day summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.week-day:not(:has(details)) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.week-day summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.week-day summary::-webkit-details-marker {
+  display: none;
+}
+
+.week-day summary::after {
+  content: '▸';
+  color: var(--muted);
+}
+
+.week-day details[open] summary::after {
+  content: '▾';
+}
+
+.week-day-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.week-day-today .week-day-name {
+  color: var(--accent);
+}
+
+.week-day-future {
+  color: var(--muted);
+}
+
+.week-day-numbers {
+  text-align: right;
+}
+
+.week-day-numbers.under {
+  color: var(--success);
+}
+
+.week-day-numbers.over {
+  color: var(--error);
+}
+
+.week-verdict {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.week-verdict-onTarget {
+  color: var(--success);
+}
+
+.quick-sizes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.quick-sizes button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.quick-size-name {
+  font-weight: 600;
+}
+
+.quick-size-detail {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.recent-foods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.food-details {
+  margin-top: 12px;
+}
+
+.food-details input[type='text'],
+.food-details input[type='number'],
+.describe-food input[type='text'],
+.describe-food input[type='number'],
+.own-plate input,
+.workout-form input,
+.workout-form select,
+.train-card input,
+.train-card select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--text);
+  background: #fffdf8;
+}
+
+.macro-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.macro-row .field {
+  margin: 0;
+}
+
+.account-card {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 18px 14px;
+}
+
+.account-card h2,
+.account-card p {
+  margin: 0;
+}
+
+.account-guest-button {
+  width: 100%;
+}
+
+.account-loading {
+  margin: 32px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Scanning a barcode on the Today tab */
+.scan-barcode {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.scan-button {
+  width: 100%;
+}
+
+.camera-view {
+  width: 100%;
+  max-height: 50vh;
+  border-radius: 8px;
+  background: #000;
+  object-fit: cover;
+}
+
+.typed-barcode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.typed-barcode .field {
+  flex: 1 1 200px;
+}
+
+.typed-barcode input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.found-food {
+  padding: 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--teal);
+}
+
+.found-food-name {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.found-food-numbers {
+  margin: 8px 0;
+  font-weight: 600;
+}
+
+.found-food-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- The retro look shared by every card ---- */
+
+.install-card,
+.hall-question,
+.station,
+.targets-card,
+.profile-form fieldset,
+.backup-card,
+.plate-card,
+.rating-card,
+.today-card,
+.account-card {
+  --shadow: var(--ink);
+  position: relative;
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+
+/* Each kind of card throws a shadow in its own color; stations use theirs. */
+.station {
+  --shadow: var(--station, var(--ink));
+}
+
+.plate-card {
+  --shadow: var(--pink);
+}
+
+.today-card,
+.hall-question {
+  --shadow: var(--teal);
+}
+
+.targets-card,
+.rating-card {
+  --shadow: var(--yellow);
+}
+
+.profile-form fieldset,
+.account-card {
+  --shadow: var(--purple);
+}
+
+.backup-card,
+.install-card {
+  --shadow: var(--orange);
+}
+
+/* Cards with a character peeking over them need room above for it. */
+:is(
+  .hall-question,
+  .plate-card,
+  .rating-card,
+  .today-card,
+  .targets-card,
+  .account-card,
+  .profile-form fieldset
+):has(> .buddy) {
+  margin-top: 52px;
+}
+
+/* ---- The header: a tilted title sticker among floating shapes ---- */
+
+.app-header {
+  position: relative;
+  margin: 4px 0 12px;
+  padding: 8px 0 4px;
+}
+
+.title-sticker {
+  display: inline-block;
+  margin: 0;
+  padding: 6px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  font-size: 1.9rem;
+  color: var(--ink);
+  background: var(--pink);
+  box-shadow: 5px 5px 0 var(--ink);
+  transform: rotate(-3deg);
+  animation: sticker-wiggle 6s ease-in-out infinite;
+}
+
+.tagline {
+  margin: 10px 0 0 6px;
+  font-family: var(--heading-font);
+  color: var(--muted);
+}
+
+.header-shapes {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(100%, 360px);
+  height: 96px;
+  pointer-events: none;
+}
+
+.float-a {
+  animation: float 5s ease-in-out infinite;
+}
+
+.float-b {
+  animation: float 6s ease-in-out -2s infinite;
+}
+
+.float-c {
+  animation: float 4s ease-in-out -1s infinite;
+}
+
+/* ---- Characters peeking over the top edge of a card ---- */
+
+.buddy {
+  position: absolute;
+  bottom: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Sits right on the card's top border. */
+  margin-bottom: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.buddy-right {
+  right: 28px;
+}
+
+.buddy-left {
+  left: 28px;
+}
+
+/* Only what rises above the card's edge shows, as if the rest were behind the card. */
+.buddy-window {
+  display: block;
+  width: 60px;
+  height: 46px;
+  overflow: hidden;
+}
+
+.buddy-drawing {
+  display: block;
+  transform: translateY(-4px);
+  transition: transform 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: buddy-hop 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:hover > .buddy .buddy-drawing,
+:active > .buddy .buddy-drawing {
+  transform: translateY(-14px);
+}
+
+.buddy-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.5s infinite;
+}
+
+.buddy-bubble {
+  position: absolute;
+  bottom: 100%;
+  margin-bottom: 4px;
+  padding: 4px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--card);
+  box-shadow: 2px 2px 0 var(--ink);
+  animation: bubble-pop 1.8s ease-out both;
+}
+
+/* ---- Confetti from pressed buttons ---- */
+
+.confetti {
+  position: fixed;
+  z-index: 50;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--color);
+  animation: confetti-fly 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.confetti-dot {
+  border-radius: 50%;
+}
+
+.confetti-triangle {
+  background: none;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid var(--color);
+  border-left: 5px solid transparent;
+  width: 0;
+  height: 0;
+}
+
+.confetti-bar {
+  width: 12px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+/* Each nutrition number has its own colored underline, the same on every dish. */
+.fact dd {
+  align-self: flex-start;
+  min-width: 2.6em;
+  border-bottom: 3px solid var(--fact-color, var(--line));
+}
+
+.fact:nth-child(1) {
+  --fact-color: var(--pink);
+}
+
+.fact:nth-child(2) {
+  --fact-color: var(--teal);
+}
+
+.fact:nth-child(3) {
+  --fact-color: var(--green);
+}
+
+.fact:nth-child(4) {
+  --fact-color: var(--yellow);
+}
+
+.fact:nth-child(5) {
+  --fact-color: var(--blue);
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-6px) rotate(4deg);
+  }
+}
+
+@keyframes sticker-wiggle {
+  0%,
+  88%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  92% {
+    transform: rotate(1deg) scale(1.03);
+  }
+  96% {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes buddy-hop {
+  from {
+    transform: translateY(40px);
+  }
+  60% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes bubble-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) translateY(6px);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  20%,
+  85% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes confetti-fly {
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--spin));
+  }
+}
+
+/* "Ate something else?" under the suggested plates. */
+.own-plate {
+  margin-top: 16px;
+}
+
+.own-plate h3 {
+  margin: 14px 0 6px;
+  font-family: var(--heading-font);
+  font-weight: 400;
+}
+
+.own-plate-results {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.own-plate-add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.own-plate-name {
+  font-weight: 600;
+}
+
+.own-plate-detail {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Their picked dishes have a stepper where suggested plates have a role label. */
+.own-plate-picked .plate-parts li {
+  grid-template-columns: 1fr auto auto;
+}
+
+.own-plate-picked .plate-dish,
+.own-plate-picked .plate-where {
+  grid-column: 1;
+}
+
+.own-plate-picked .plate-calories {
+  grid-column: 2;
+}
+
+.servings-stepper {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  gap: 6px;
+  align-items: center;
+}
+
+.servings-stepper button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.own-plate-totals {
+  font-weight: 600;
+}
+
+.own-plate-typed .macro-row {
+  grid-template-columns: 2fr 1fr;
+}
+
+/* The Workouts card on Today. */
+.week-summary {
+  font-weight: 600;
+}
+
+.workout-numbers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ---- The Train screen ---- */
+
+.train-card {
+  --shadow: var(--purple);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.days-choice {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.days-choice button {
+  padding: 0;
+}
+
+.recommended-plan {
+  margin: 12px 0;
+  padding: 12px;
+  border: 2.5px dashed var(--ink);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--yellow) 30%, var(--card));
+}
+
+.recommended-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--yellow);
+  transform: rotate(-2deg);
+}
+
+.plan-list-heading {
+  margin: 18px 0 8px;
+}
+
+.template-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-list > li {
+  padding: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+}
+
+.template-name {
+  font-family: var(--heading-font);
+  font-weight: 400;
+  font-size: 1.1rem;
+}
+
+.template-summary .hint,
+.template-list .hint {
+  margin: 4px 0 8px;
+}
+
+.day-chips,
+.muscle-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-chips li {
+  padding: 2px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--teal) 25%, var(--card));
+}
+
+.plan-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.plan-title-row h2 {
+  margin: 0;
+}
+
+.plan-name-field {
+  flex: 1;
+  min-width: 160px;
+  margin: 0;
+}
+
+/* The week: seven tiles, training days colored, today ringed. */
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 14px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.week-cell > span,
+.week-cell > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 64px;
+  padding: 4px 2px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: none;
+  background: var(--card);
+  color: var(--muted);
+}
+
+.week-cell.is-training > span,
+.week-cell.is-training > button {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--purple) 30%, var(--card));
+}
+
+.week-cell.is-today > span,
+.week-cell.is-today > button {
+  outline: 3px solid var(--pink);
+  outline-offset: 1px;
+}
+
+.week-day {
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.week-plan {
+  font-size: 0.68rem;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Sets per muscle: a bar for each, with the 10 to 20 set band shaded behind it. */
+.volume-bars {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.volume-row {
+  display: grid;
+  grid-template-columns: 6.5em 1fr 2.6em;
+  gap: 8px;
+  align-items: center;
+}
+
+.volume-muscle {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.volume-track {
+  position: relative;
+  height: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(
+    to right,
+    transparent var(--band-start),
+    color-mix(in srgb, var(--green) 22%, transparent) var(--band-start),
+    color-mix(in srgb, var(--green) 22%, transparent) var(--band-end),
+    transparent var(--band-end)
+  );
+}
+
+.volume-fill {
+  display: block;
+  height: 100%;
+  border-right: 2px solid var(--ink);
+  background: var(--yellow);
+  transition: width 300ms ease-out;
+}
+
+.volume-good .volume-fill {
+  background: var(--green);
+}
+
+.volume-high .volume-fill {
+  background: var(--orange);
+}
+
+.volume-sets {
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Days and their exercises. */
+.day-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin-right: 4px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  font-size: 0.85em;
+  background: var(--yellow);
+}
+
+.muscle-chip {
+  --muscle: var(--line);
+  padding: 2px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--muscle) 35%, var(--card));
+}
+
+.muscle-chest {
+  --muscle: var(--pink);
+}
+.muscle-lats,
+.muscle-upper-back {
+  --muscle: var(--blue);
+}
+.muscle-traps,
+.muscle-lower-back,
+.muscle-neck {
+  --muscle: var(--purple);
+}
+.muscle-shoulders {
+  --muscle: var(--orange);
+}
+.muscle-biceps {
+  --muscle: var(--purple);
+}
+.muscle-triceps {
+  --muscle: var(--teal);
+}
+.muscle-abs {
+  --muscle: var(--yellow);
+}
+.muscle-quads {
+  --muscle: var(--green);
+}
+.muscle-hamstrings {
+  --muscle: var(--orange);
+}
+.muscle-glutes {
+  --muscle: var(--pink);
+}
+.muscle-calves,
+.muscle-forearms {
+  --muscle: var(--teal);
+}
+.muscle-obliques {
+  --muscle: var(--yellow);
+}
+.muscle-adductors,
+.muscle-abductors {
+  --muscle: var(--green);
+}
+
+.exercise-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exercise-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 2px dotted var(--line);
+}
+
+.exercise-name {
+  font-weight: 600;
+}
+
+.exercise-scheme {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--purple) 18%, var(--card));
+}
+
+.exercise-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.stepper-value {
+  min-width: 3.6em;
+  font-weight: 700;
+  text-align: center;
+}
+
+.rep-range {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.train-card .rep-range input {
+  width: 4.2em;
+  padding: 8px 6px;
+}
+
+.button-row.compact {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.button-row.compact .small-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.exercise-picker {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 2.5px solid var(--ink);
+}
+
+.picker-open {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.picker-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.picker-heading {
+  margin: 8px 0;
+  font-family: var(--heading-font);
+  font-weight: 400;
+}
+
+.picker-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.picker-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.picker-count p {
+  margin: 0;
+}
+
+.picker-results {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.picker-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.picker-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.picker-name {
+  font-weight: 600;
+}
+
+.picker-detail {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.picker-problem {
+  color: var(--error);
+}
+
+.picker-in-day {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.picker-how,
+.picker-add {
+  min-height: 44px;
+}
+
+.picker-how-to {
+  grid-column: 1 / -1;
+}
+
+.how-to-about {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.how-to-similar {
+  margin-top: 0;
+}
+
+.picker-more {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.own-exercise .macro-row {
+  grid-template-columns: 3fr 2fr;
+}
+
+.add-day-button {
+  margin: 8px 0 16px;
+}
+
+/* Starting weight in the plan editor. */
+.start-weight {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.train-card .start-weight input {
+  width: 5em;
+  padding: 8px 6px;
+}
+
+/* A training day done this week gets a check in the week strip. */
+.week-cell.is-done > span,
+.week-cell.is-done > button {
+  background: color-mix(in srgb, var(--green) 35%, var(--card));
+}
+
+.week-done {
+  font-weight: 800;
+  color: var(--success);
+}
+
+.next-workout {
+  --shadow: var(--pink);
+}
+
+.finished-card {
+  --shadow: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, var(--card));
+  animation: tab-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.finished-stats {
+  font-weight: 700;
+}
+
+.personal-bests ul {
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- A workout in progress ---- */
+
+/* Room at the bottom, so the rest timer never covers Finish or Discard. */
+.active-workout {
+  padding-bottom: 72px;
+}
+
+.workout-header {
+  --shadow: var(--pink);
+}
+
+.workout-header h2 {
+  margin: 0 0 8px;
+}
+
+.workout-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.workout-stats div {
+  padding: 6px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  text-align: center;
+  background: color-mix(in srgb, var(--yellow) 25%, var(--card));
+}
+
+.workout-stats dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.workout-stats dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.workout-progress {
+  height: 12px;
+  margin: 12px 0 4px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.workout-progress span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transition: width 300ms ease-out;
+}
+
+.lift-card h3 {
+  margin: 0;
+}
+
+.lift-card.is-done {
+  --shadow: var(--green);
+}
+
+.last-time {
+  margin: 6px 0;
+}
+
+.set-table {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.set-row {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) 4.2em 48px;
+  gap: 6px;
+  align-items: center;
+  padding: 4px;
+  border-radius: 12px;
+  transition: background-color 200ms;
+}
+
+.set-row.is-done {
+  background: color-mix(in srgb, var(--green) 25%, var(--card));
+}
+
+.set-head {
+  padding-block: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+
+.set-number {
+  font-weight: 800;
+  text-align: center;
+}
+
+.weight-cell {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  gap: 4px;
+}
+
+.set-row input {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+  background: #fffdf8;
+}
+
+/* Last time's numbers show through, grayed, until something new is typed. */
+.set-row input::placeholder {
+  color: #9a94ab;
+  font-weight: 600;
+  opacity: 1;
+}
+
+.step-button {
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.2rem;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.check-button {
+  width: 48px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.check-button[aria-pressed='true'] {
+  color: var(--card);
+  background: var(--success);
+}
+
+/* The rest timer floats above the tab bar until it is dismissed. */
+.rest-timer {
+  position: fixed;
+  right: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  left: 12px;
+  z-index: 11;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 10px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: 4px 4px 0 var(--purple);
+}
+
+.rest-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--purple) 25%, transparent);
+  transition: width 1s linear;
+}
+
+.rest-label {
+  position: relative;
+  flex: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.rest-timer button {
+  position: relative;
+}
+
+.rest-timer.is-over {
+  box-shadow: 4px 4px 0 var(--green);
+  animation: tab-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (min-width: 768px) {
+  .rest-timer {
+    bottom: 24px;
+  }
+}
+
+/* Swaps, and working around an injury. */
+.swap-list {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 2px dashed var(--ink);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--teal) 10%, var(--card));
+}
+
+.joint-flag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: var(--notice-text);
+  background: var(--notice);
+}
+
+.injury-card {
+  --shadow: var(--orange);
+}
+
+.injury-card summary {
+  cursor: pointer;
+}
+
+.injury-card summary h2 {
+  display: inline;
+  font-size: 1.15rem;
+}
+
+.joint-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.joint-choices button[aria-pressed='true'] {
+  background: var(--orange);
+}
+
+.flagged-list {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flagged-list li {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 2px dotted var(--line);
+}
+
+.coverage {
+  margin-top: 12px;
+}
+
+.coverage .notice ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.how-built summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.how-built ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  font-size: 0.92rem;
+}
+
+.update-card {
+  --shadow: var(--yellow);
+  background: color-mix(in srgb, var(--yellow) 18%, var(--card));
+}
+
+.gym-choice button {
+  padding-inline: 6px;
+  line-height: 1.25;
+}
+
+.not-at-gym {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.not-at-gym li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.calorie-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calorie-steps li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--line, currentColor);
+}
+
+.calorie-steps li:last-child {
+  border-bottom: none;
+}
+
+.calorie-equation {
+  margin: 10px 0 4px;
+  padding-top: 8px;
+  border-top: 2px solid var(--line);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.calorie-equation .hint {
+  font-weight: 400;
+}
+
+.calorie-summary {
+  margin: 0 0 10px;
+}
+
+.calorie-steps li:last-child .step-total {
+  font-weight: 700;
+}
+
+.step-total {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.step-label {
+  min-width: 0;
+}
+
+.step-change {
+  color: var(--muted);
+}
+
+.guidelines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guideline-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.guideline-label {
+  font-weight: 600;
+}
+
+.guideline-value {
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.guideline-range,
+.guideline-source {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+
+.guideline-source {
+  color: var(--muted);
+}
+
+.position-within {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.position-below,
+.position-above {
+  color: var(--notice-text);
+  font-weight: 600;
+}
+
+.range-bar {
+  position: relative;
+  height: 10px;
+  margin: 6px 0 2px;
+  border-radius: 5px;
+  background: var(--line);
+}
+
+.range-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--green) 45%, var(--card));
+}
+
+.range-dot {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+}
+
+/* ---- Clark, the helper: a bubble in the corner on every screen, and its chat ---- */
+
+.clark-face {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+
+.clark-bubble {
+  position: fixed;
+  right: 8px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 12;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-width: 2.5px;
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--purple);
+  animation: tab-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* During a workout the rest timer sits above the tab bar, so the bubble moves above it. */
+main:has(.rest-timer) .clark-bubble {
+  bottom: calc(152px + env(safe-area-inset-bottom));
+}
+
+.clark-panel {
+  position: fixed;
+  right: 8px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  left: 8px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  max-height: calc(100dvh - 96px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  margin: 0 auto;
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 6px 6px 0 var(--purple);
+  animation: rise-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.clark-header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 2.5px solid var(--ink);
+  border-radius: 17px 17px 0 0;
+  background: color-mix(in srgb, var(--purple) 18%, var(--card));
+}
+
+.clark-header > div {
+  flex: 1;
+}
+
+.clark-header h2 {
+  margin: 0;
+}
+
+.clark-tagline {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.clark-close {
+  width: 44px;
+  padding: 0;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.clark-messages {
+  flex: 1;
+  min-height: 160px;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.clark-message {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  line-height: 1.45;
+}
+
+.clark-message p,
+.clark-message ul,
+.clark-message ol {
+  margin: 0 0 8px;
+}
+
+.clark-message > :last-child {
+  margin-bottom: 0;
+}
+
+.clark-message ul,
+.clark-message ol {
+  padding-left: 20px;
+}
+
+.clark-message li + li {
+  margin-top: 4px;
+}
+
+.clark-from-clark {
+  margin-right: 24px;
+  border-bottom-left-radius: 4px;
+  background: color-mix(in srgb, var(--purple) 10%, var(--card));
+}
+
+.clark-from-student {
+  margin-left: 48px;
+  border-bottom-right-radius: 4px;
+  background: color-mix(in srgb, var(--yellow) 45%, var(--card));
+}
+
+.clark-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.clark-examples button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  text-align: left;
+  font-weight: 500;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.clark-thinking {
+  margin: 0 0 10px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.clark-problem {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 2px dashed var(--ink);
+  border-radius: 14px;
+  background: var(--notice);
+  color: var(--notice-text);
+}
+
+.clark-problem p {
+  margin: 0 0 8px;
+}
+
+.clark-problem > :last-child {
+  margin-bottom: 0;
+}
+
+.clark-form {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px 12px 4px;
+  border-top: 2px solid var(--line);
+}
+
+.clark-form textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  font: inherit;
+  /* 16px or more, so iPhones do not zoom in when the box is tapped. */
+  font-size: 1rem;
+  color: var(--text);
+  background: #fffdf8;
+  resize: none;
+}
+
+.clark-form .primary-button {
+  width: auto;
+}
+
+.clark-note {
+  margin: 0;
+  padding: 2px 12px 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+@media (min-width: 768px) {
+  .clark-bubble {
+    right: 24px;
+    bottom: 24px;
+  }
+
+  main:has(.rest-timer) .clark-bubble {
+    bottom: 100px;
+  }
+
+  .clark-panel {
+    right: 24px;
+    bottom: 24px;
+    left: auto;
+    width: 400px;
+    max-height: min(640px, calc(100dvh - 48px));
+  }
+}
+
+/* ---- How to do an exercise ---- */
+
+.exercise-demo {
+  margin: 0 0 10px;
+  padding: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  text-align: center;
+  background: color-mix(in srgb, var(--yellow) 22%, var(--card));
+}
+
+.demo-figure {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.demo-positions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.demo-positions figure {
+  margin: 0;
+}
+
+.exercise-demo figcaption {
+  font-weight: 800;
+}
+
+.demo-floor {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.demo-scenery {
+  stroke: var(--muted);
+  stroke-width: 4;
+}
+
+.demo-cable {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.demo-limb {
+  stroke-width: 8;
+}
+
+.demo-body {
+  stroke: var(--pink);
+  stroke-width: 11;
+  fill: var(--pink);
+}
+
+.demo-leg {
+  stroke: var(--purple);
+}
+
+.demo-far {
+  stroke: color-mix(in srgb, var(--purple) 50%, var(--card));
+}
+
+.demo-arm {
+  stroke: var(--teal);
+}
+
+.demo-far-arm {
+  stroke: color-mix(in srgb, var(--teal) 50%, var(--card));
+}
+
+.demo-head {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  fill: var(--orange);
+}
+
+.demo-weight {
+  stroke: var(--card);
+  stroke-width: 2;
+  fill: var(--ink);
+}
+
+.demo-dumbbell {
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.how-to {
+  width: 100%;
+}
+
+.how-to > button {
+  min-height: 44px;
+}
+
+.how-to-panel {
+  margin-top: 10px;
+}
+
+.how-to-panel ol {
+  margin: 0 0 8px;
+  padding-left: 1.4em;
+}
+
+.how-to-panel li {
+  margin-bottom: 6px;
+}
+
+/* ---- Saved and past workouts, and their photos ---- */
+
+.my-workouts {
+  --shadow: var(--yellow);
+}
+
+.my-workout-list,
+.past-workout-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-workout-list > li,
+.past-workout-list > li {
+  padding: 10px 0;
+  border-top: 2px dotted var(--line);
+}
+
+.my-workout-list p {
+  margin: 2px 0 8px;
+}
+
+.start-workout {
+  background: var(--yellow);
+}
+
+.past-workout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.past-workout-details ul {
+  margin: 10px 0;
+  padding-left: 1.2em;
+}
+
+.workout-photo {
+  margin: 10px 0;
+}
+
+.workout-photo img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+}
+
+.photo-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 700;
+  background: var(--yellow);
+  cursor: pointer;
+}
+
+.photo-button:focus-within {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.heaviest {
+  margin: 6px 0;
+}
+
+.progress-goal {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--teal);
+  font-size: 0.9rem;
+}
+
+.progress-goal p {
+  margin: 0;
+}
+
+.progress-goal .small-button {
+  margin-top: 8px;
+}
+
+.progress-guide {
+  margin-top: 0;
+}
+
+.lighter-note {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--notice);
+  color: var(--notice-text);
+  font-size: 0.9rem;
+}
+
+.lighter-note p {
+  margin: 0;
+}
+
+.lighter-note .small-button {
+  margin-top: 8px;
+}
+
+.set-last {
+  grid-column: 2 / -1;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ---- Today's workout: the last one done, and the next one ready to start ---- */
+
+.last-workout {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.up-next-exercises {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: up-next;
+}
+
+.up-next-exercises li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--card);
+  counter-increment: up-next;
+}
+
+.up-next-exercises li::before {
+  content: counter(up-next);
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  font-weight: 700;
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.up-next-name {
+  font-weight: 600;
+}
+
+.up-next-detail {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.up-next-start {
+  width: 100%;
+}
+
+/* ---- A workout's page: Start, its progress graph, and its exercises ---- */
+
+.workout-name-button {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  box-shadow: none !important;
+  background: none;
+  color: inherit;
+  font-family: var(--heading-font);
+  font-weight: 400;
+  font-size: 1.1rem;
+  text-align: left;
+}
+
+h2 .workout-name-button {
+  font-size: inherit;
+}
+
+.workout-name-button span {
+  color: var(--muted);
+}
+
+.workout-page-back {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.workout-page h2 {
+  margin: 4px 0;
+}
+
+.workout-page-subheading {
+  margin: 18px 0 8px;
+  font-family: var(--heading-font);
+  font-weight: 400;
+}
+
+.progress-choices {
+  margin-bottom: 8px;
+}
+
+.progress-choices button {
+  padding-inline: 4px;
+  font-size: 0.85rem;
+}
+
+.progress-chart {
+  margin: 4px 0 0;
+}
+
+.progress-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.progress-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.progress-readout strong {
+  font-size: 1.4rem;
+}
+
+.progress-readout span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.progress-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.progress-grid text,
+.progress-dates text {
+  font-size: 10px;
+  fill: var(--muted);
+}
+
+.progress-bar path {
+  fill: var(--purple);
+}
+
+.progress-bar.is-selected path {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.progress-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.progress-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.progress-table th,
+.progress-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.progress-empty {
+  padding: 16px 0;
+}
+
+/* When the meal is served and how much time is left; louder when time is short. */
+.timing-note {
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+
+.timing-note-short {
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  color: var(--notice-text);
+  background: var(--notice);
+}
+
+.plate-lines {
+  margin: 4px 0 0;
+}
+
+/* "Any long lines?": one toggle per station on the logged plate. */
+.long-lines {
+  margin-bottom: 10px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+}
+
+.chip[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--yellow);
+}
+
+/* Today: "Describe it", for food from anywhere. */
+.describe-food {
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.describe-results,
+.describe-confirm {
+  margin-top: 12px;
+}
+
+.describe-heading {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+}
+
+.choice-card {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.choice-card p {
+  margin: 4px 0;
+}
+
+.choice-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.choice-detail {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.serving-choices button {
+  min-width: 52px;
+}
+
+/* Each suggested plate: every nutrient for the day if it is eaten. */
+.day-after-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-after-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.day-after-list .nutrient-over .nutrient-left {
+  color: var(--error);
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/refresh-menu.ts": {
+      "maxDuration": 300
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/refresh-menu?daysAhead=0",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/refresh-menu?daysAhead=1",
+      "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/refresh-menu?daysAhead=2",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/refresh-menu?daysAhead=3",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/refresh-menu?daysAhead=4",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/refresh-menu?daysAhead=5",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/refresh-menu?daysAhead=6",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/refresh-menu?daysAhead=0&check=midday",
+      "schedule": "0 17 * * *"
+    }
+  ]
+}

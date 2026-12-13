@@ -1,0 +1,22 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+node_modules/
+dist/
+.env
+xcuserdata/
+DerivedData/
+__pycache__/
+.venv/
+
+# Menu data gathered from the dining sites; rebuild it with `npm run gather`
+public/data/
+*.tsbuildinfo
+.vercel
+.env*
