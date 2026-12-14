@@ -7,3 +7,4 @@ package-lock.json
 .claude-sessions
 .githooks
 *.md
+e2e/menus

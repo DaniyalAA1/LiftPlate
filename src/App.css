@@ -175,12 +175,17 @@ button:active:not(:disabled) {
 
 .meal-tabs {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin: 12px 0;
 }
 
 .meal-tabs button {
-  flex: 1;
+  /* Four fit side by side on the narrowest phones. */
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 0.95rem;
+  white-space: nowrap;
 }
 
 .to-go-switch {
@@ -1321,7 +1326,8 @@ button:disabled {
   align-items: flex-start;
   gap: 2px;
   min-height: 64px;
-  padding: 8px 12px;
+  padding: 10px 14px;
+  border-radius: 18px;
   text-align: left;
 }
 
@@ -1429,6 +1435,12 @@ button:disabled {
 .typed-barcode input {
   width: 100%;
   min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--control-border);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--page);
 }
 
 .found-food {
@@ -3497,7 +3509,12 @@ h2 .workout-name-button {
 }
 
 .serving-choices button {
-  min-width: 52px;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.describe-food .primary-button {
+  margin-top: 10px;
 }
 
 /* Each suggested plate: every nutrient for the day if it is eaten. */

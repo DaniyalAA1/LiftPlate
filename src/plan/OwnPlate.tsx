@@ -4,8 +4,14 @@ import type { LoggedMeal } from '../likes/likesStorage.ts'
 import type { Meal, Station } from '../menuTypes.ts'
 import type { Restrictions } from '../profile/restrictions.ts'
 import { restrictionProblems } from '../profile/restrictions.ts'
-import { EMPTY_FOOD_FORM, readFoodForm, type FoodFormValues } from '../tracker/foodLog.ts'
-import { nutrientsOfTotals } from '../tracker/nutrients.ts'
+import { DescribeFood } from '../tracker/DescribeFood.tsx'
+import {
+  EMPTY_FOOD_FORM,
+  readFoodForm,
+  type FoodFormValues,
+  type NewFood,
+} from '../tracker/foodLog.ts'
+import { foodNutrients, nutrientsOfTotals, NUTRIENT_KEYS } from '../tracker/nutrients.ts'
 import {
   addPick,
   changeServings,
@@ -91,16 +97,25 @@ export function OwnPlate({
       return
     }
     setTypedError(null)
+    logOutsideMeal(result.food)
+    setTyped(EMPTY_FOOD_FORM)
+  }
+
+  /** Logs a meal from somewhere else, with every nutrient that is known about it. */
+  function logOutsideMeal(food: NewFood) {
+    const { nutrients, complete } = foodNutrients(food)
+    const anyKnown = NUTRIENT_KEYS.some((key) => food[key] !== null && food[key] !== undefined)
     likes.actions.logMeal({
       date: menuDate,
       mealName: meal.name,
-      calories: result.food.calories,
-      dishes: [{ name: result.food.name, stationName: NOT_FROM_MENU, meat: null }],
+      calories: food.calories,
+      ...(anyKnown ? { nutrients } : {}),
+      ...(anyKnown && !complete ? { nutrientsIncomplete: true } : {}),
+      dishes: [{ name: food.name, stationName: NOT_FROM_MENU, meat: null }],
     })
     setJustLogged(
-      `Logged ${result.food.name} as your ${mealWord}: ${formatNumber(result.food.calories)} calories.`,
+      `Logged ${food.name} as your ${mealWord}: ${formatNumber(food.calories)} calories.`,
     )
-    setTyped(EMPTY_FOOD_FORM)
     if (editing) onFinishEditing?.()
   }
 
@@ -220,9 +235,21 @@ export function OwnPlate({
         </section>
       )}
 
-      <form className="profile-form own-plate-typed" onSubmit={logTyped} noValidate>
+      <section className="own-plate-typed" aria-label={`Not from ${hallName}`}>
         <h3>Not from {hallName}?</h3>
-        <p className="hint">Type what you had and your best guess at the calories.</p>
+        <p className="hint">
+          Look up a meal from anywhere, and its calories, macros, and the rest count toward your
+          day.
+        </p>
+        <DescribeFood
+          date={menuDate}
+          onAdd={logOutsideMeal}
+          submitLabel={`Log it as my ${mealWord}`}
+        />
+      </section>
+
+      <form className="profile-form own-plate-typed" onSubmit={logTyped} noValidate>
+        <p className="hint">Or just type what you had and your best guess at the calories.</p>
         <div className="macro-row">
           <label className="field">
             <span className="field-label">What was it?</span>

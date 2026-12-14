@@ -69,7 +69,15 @@ function estimateEntry(estimate: FoodEstimate, date: string): NewFood {
  * "Describe it": type anything eaten anywhere, and get an AI estimate plus matching
  * products from the label database. Every number can be checked and changed before adding.
  */
-export function DescribeFood({ date, onAdd }: { date: string; onAdd: (food: NewFood) => void }) {
+export function DescribeFood({
+  date,
+  onAdd,
+  submitLabel = 'Add food',
+}: {
+  date: string
+  onAdd: (food: NewFood) => void
+  submitLabel?: string
+}) {
   const [description, setDescription] = useState('')
   const [looking, setLooking] = useState(false)
   const [results, setResults] = useState<Results | null>(null)
@@ -190,7 +198,7 @@ export function DescribeFood({ date, onAdd }: { date: string; onAdd: (food: NewF
             )}
             date={date}
             askServings
-            submitLabel="Add food"
+            submitLabel={submitLabel}
             onSubmit={(food) => add(food, chosen)}
           />
         </div>

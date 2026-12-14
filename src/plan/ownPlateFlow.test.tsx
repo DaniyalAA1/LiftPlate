@@ -215,4 +215,62 @@ describe('logging your own plate', () => {
     expect(saved.meals[0].longLines).toEqual([station])
     expect(first.getAttribute('aria-pressed')).toBe('true')
   })
+
+  it('keeps the nutrients of an outside meal that was looked up, and counts them on Today', async () => {
+    saveProfile(profile)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (address: string) => {
+        if (address === '/api/estimate-food')
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              estimate: {
+                name: 'Chipotle chicken bowl',
+                amount: '1 bowl',
+                calories: 900,
+                proteinGrams: 55,
+                carbGrams: 80,
+                fatGrams: 35,
+                fiberGrams: 14,
+                sugarGrams: 6,
+                saturatedFatGrams: 11,
+                sodiumMilligrams: 1900,
+                source: 'estimate',
+                confidence: 'medium',
+                note: '',
+              },
+            }),
+          }
+        if (address.includes('openfoodfacts')) return { ok: true, json: async () => ({ hits: [] }) }
+        return { ok: true, json: async () => menu }
+      }),
+    )
+    render(<App />)
+    await screen.findByRole('region', { name: 'Suggested plates' })
+    const outside = screen.getByRole('region', { name: 'Not from ISR', hidden: true })
+    fireEvent.change(within(outside).getByLabelText('Describe anything you ate'), {
+      target: { value: 'Chipotle chicken bowl' },
+    })
+    fireEvent.click(within(outside).getByRole('button', { name: 'Look it up', hidden: true }))
+    fireEvent.click(await within(outside).findByRole('button', { name: 'Use this', hidden: true }))
+    fireEvent.click(
+      within(outside).getByRole('button', { name: 'Log it as my dinner', hidden: true }),
+    )
+
+    const [meal] = JSON.parse(localStorage.getItem('likes-v1')!).meals
+    expect(meal).toMatchObject({
+      mealName: 'Dinner',
+      calories: 900,
+      nutrients: { proteinGrams: 55, fiberGrams: 14, sodiumMilligrams: 1900 },
+    })
+    expect(meal.nutrientsIncomplete).toBeUndefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+    expect(
+      screen
+        .getByRole('progressbar', { name: 'Protein eaten today' })
+        .getAttribute('aria-valuenow'),
+    ).toBe('55')
+  })
 })

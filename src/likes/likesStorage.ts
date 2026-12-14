@@ -30,6 +30,8 @@ export type LoggedMeal = {
   calories?: number
   /** The plate's other nutrients, so the Today tab can show them. Missing on older logs. */
   nutrients?: Nutrients
+  /** True when some nutrients were unknown and counted as 0, so the day's totals may be low. */
+  nutrientsIncomplete?: boolean
   /** Waiting for a rating, rated, or skipped by the student. */
   status: 'waiting' | 'rated' | 'skipped'
   /** Stations whose line the student said was long, so line estimates can learn. */
@@ -43,6 +45,7 @@ export type NewLoggedMeal = {
   dishes: LoggedDish[]
   calories?: number
   nutrients?: Nutrients
+  nutrientsIncomplete?: boolean
 }
 
 export type LikesData = {

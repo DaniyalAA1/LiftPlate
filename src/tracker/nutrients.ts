@@ -4,7 +4,7 @@
 import type { LikesData, LoggedDish, LoggedMeal } from '../likes/likesStorage.ts'
 import type { HallDayMenu, MenuItem } from '../menuTypes.ts'
 import type { Targets } from '../profile/targets.ts'
-import type { FoodEntry } from './foodLog.ts'
+import type { NewFood } from './foodLog.ts'
 
 export const NUTRIENT_KEYS = [
   'proteinGrams',
@@ -92,12 +92,12 @@ export function nutrientsOfTotals(totals: {
 }
 
 /** A food's amount of one nutrient, or null when the student did not give it. */
-export function foodNutrient(food: FoodEntry, key: NutrientKey): number | null {
+export function foodNutrient(food: NewFood, key: NutrientKey): number | null {
   return food[key] ?? null
 }
 
 /** A food's nutrients, counting unknown ones as 0, and whether any were unknown. */
-export function foodNutrients(food: FoodEntry): { nutrients: Nutrients; complete: boolean } {
+export function foodNutrients(food: NewFood): { nutrients: Nutrients; complete: boolean } {
   let complete = true
   const nutrients = Object.fromEntries(
     NUTRIENT_KEYS.map((key) => {

@@ -1,5 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { readFoodForm, timesServings, type FoodFormValues, type NewFood } from './foodLog.ts'
+import {
+  MAX_FOOD_CALORIES,
+  readFoodForm,
+  timesServings,
+  type FoodFormValues,
+  type NewFood,
+} from './foodLog.ts'
 
 // How much of the found amount was eaten: a whole bottle, half a bowl, two cups.
 const SERVING_CHOICES = [0.5, 1, 1.5, 2, 3]
@@ -52,8 +58,16 @@ export function FoodNumbersForm({
       setError(result.error)
       return
     }
+    const food = timesServings(result.food, servings)
+    // A larger entry would be dropped as damaged the next time the app opens.
+    if (food.calories > MAX_FOOD_CALORIES) {
+      setError(
+        `That comes to ${food.calories.toLocaleString('en-US')} calories. Log at most ${MAX_FOOD_CALORIES.toLocaleString('en-US')} at a time.`,
+      )
+      return
+    }
     setError(null)
-    onSubmit(timesServings(result.food, servings))
+    onSubmit(food)
   }
 
   const numberInput = ({ field, label }: { field: NumberField; label: string }) => (

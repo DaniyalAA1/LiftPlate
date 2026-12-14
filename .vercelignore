@@ -4,3 +4,5 @@
 .githooks
 CLAUDE.md
 PLAN.md
+e2e
+playwright.config.ts

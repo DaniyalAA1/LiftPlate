@@ -158,7 +158,10 @@ export function dayPlan(profile: Profile, logs: DayLogs): DayPlan {
   for (const meal of meals) {
     if (meal.status !== 'eaten') continue
     if (meal.nutrients === null) missingDetails.push(meal.mealName)
-    else eatenNutrients = addNutrients(eatenNutrients, meal.nutrients)
+    else {
+      if (meal.meal.nutrientsIncomplete) missingDetails.push(meal.mealName)
+      eatenNutrients = addNutrients(eatenNutrients, meal.nutrients)
+    }
   }
   for (const food of foods) {
     const { nutrients, complete } = foodNutrients(food)

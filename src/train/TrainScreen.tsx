@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { campusClock } from '../menuDisplay.ts'
+import { useCampusDate } from '../useCampusDate.ts'
 import { weekStart } from '../plan/redMeat.ts'
 import type { Profile } from '../profile/profileTypes.ts'
 import { useWorkoutLog } from '../tracker/workoutLogContext.ts'
@@ -86,7 +86,7 @@ export function TrainScreen({
   onChangeMyWorkouts,
 }: TrainScreenProps) {
   const workoutLog = useWorkoutLog()
-  const [today] = useState(() => campusClock(new Date()).date)
+  const today = useCampusDate()
   const [finishedNote, setFinishedNote] = useState<FinishedNote | null>(null)
   // The plan being replaced, so the new one keeps its gym and injury settings.
   const [replaced, setReplaced] = useState<Program | null>(null)

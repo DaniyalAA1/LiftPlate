@@ -1,7 +1,7 @@
 import { Buddy } from '../fun/Buddy.tsx'
 import { useState } from 'react'
 import { useLikes } from '../likes/likesContext.ts'
-import { campusClock } from '../menuDisplay.ts'
+import { useCampusDate } from '../useCampusDate.ts'
 import type { Profile } from '../profile/profileTypes.ts'
 import { calculateTargets } from '../profile/targets.ts'
 import {
@@ -45,8 +45,7 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
   const likes = useLikes()
   const foodLog = useFoodLog()
   const workoutLog = useWorkoutLog()
-  // Read once when the app opens, like the menu's date.
-  const [today] = useState(() => campusClock(new Date()).date)
+  const today = useCampusDate()
   const [justAdded, setJustAdded] = useState<FoodEntry | null>(null)
   const [enteringNumbers, setEnteringNumbers] = useState(false)
   const [view, setView] = useState<'today' | 'week'>('today')

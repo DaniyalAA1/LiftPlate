@@ -6,6 +6,8 @@ import type { AccountData } from './account/accountData.ts'
 import { useAccount } from './account/useAccount.ts'
 import { loadUsualHallId, saveUsualHallId } from './diningHalls.ts'
 import { InstallCard } from './install/InstallCard.tsx'
+import { UpdateCard } from './install/UpdateCard.tsx'
+import { useAppUpdate } from './install/useAppUpdate.ts'
 import { useInstallPrompt } from './install/useInstallPrompt.ts'
 import { learnLikes } from './likes/learning.ts'
 import { LikesContext, type LikesState } from './likes/likesContext.ts'
@@ -50,6 +52,7 @@ import { TrainScreen } from './train/TrainScreen.tsx'
 function App() {
   const [screen, setScreen] = useState<ScreenId>('menu')
   const openInstallPrompt = useInstallPrompt()
+  const updateReady = useAppUpdate()
   // The profile lives here so the menu can mark dishes that break its restrictions.
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile())
   // Changing this rebuilds the profile form, so a restored backup fills it in.
@@ -234,6 +237,7 @@ function App() {
     return (
       <main>
         <AppHeader />
+        <UpdateCard ready={updateReady} />
         <InstallCard onInstall={openInstallPrompt} />
         <AccountGate account={account} />
       </main>
@@ -246,6 +250,7 @@ function App() {
         <WorkoutLogContext.Provider value={workoutLog}>
           <main>
             <AppHeader />
+            <UpdateCard ready={updateReady} />
             <InstallCard onInstall={openInstallPrompt} />
             {/* Placed under the title so it can sit there on wide screens; phones pin it to the bottom. */}
             <TabBar current={screen} onChange={setScreen} />

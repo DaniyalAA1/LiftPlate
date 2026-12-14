@@ -50,6 +50,8 @@ export default defineConfig({
     // Makes the app installable, and saves it on the phone so it opens with a weak signal.
     VitePWA({
       registerType: 'autoUpdate',
+      // src/install/useAppUpdate.ts registers it, so the app can say when an update is ready.
+      injectRegister: false,
       manifest: {
         name: 'LiftPlate',
         short_name: 'LiftPlate',

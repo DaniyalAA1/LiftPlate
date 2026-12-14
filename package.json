@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "gather": "tsx scripts/gatherMenus.ts",
     "test": "vitest run",
+    "test:phone": "playwright test",
     "format": "prettier --write .",
     "clark-taste-test": "tsx --env-file=.env.local scripts/clarkTasteTest.ts"
   },
@@ -23,6 +24,7 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.13.3",
