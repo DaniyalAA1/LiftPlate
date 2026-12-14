@@ -5,7 +5,7 @@ import {
   changeServings,
   loggedDishes,
   menuDishes,
-  ownPlateTotals,
+  ownPlateNutrition,
   picksFromLogged,
   searchDishes,
 } from './ownPlate.ts'
@@ -85,8 +85,8 @@ describe('own plate', () => {
     picks = changeServings(picks, chicken.item.id, -0.5)
     expect(picks).toHaveLength(1)
     // Two slices of pepperoni pizza.
-    expect(ownPlateTotals(picks).calories).toBe(600)
-    expect(ownPlateTotals(picks).proteinGrams).toBe(24)
+    expect(ownPlateNutrition(picks).calories).toBe(600)
+    expect(ownPlateNutrition(picks).nutrients.proteinGrams).toBe(24)
   })
 
   it('logs plain dish names, so ratings teach the app about that dish', () => {

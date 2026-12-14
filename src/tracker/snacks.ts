@@ -5,6 +5,7 @@
 // never force a routine change that works for them.)
 
 import type { HealthCondition, Profile } from '../profile/profileTypes.ts'
+import { typicalFood } from '../foods/typicalFoods.ts'
 import type { NewFood } from './foodLog.ts'
 
 export type SnackFrequency = 'rarely' | 'once' | 'few'
@@ -108,15 +109,9 @@ export function snackAllowanceProtein(routine: SnackRoutine, allowance: number):
 /** The food log entry for one of the student's usual snacks. */
 export function usualSnackFood(value: SnackKind, date: string): NewFood {
   const kind = snackKind(value)
-  return {
-    date,
-    name: kind.label,
-    calories: kind.calories,
-    proteinGrams: kind.proteinGrams,
-    carbGrams: null,
-    fatGrams: null,
-    usualSnack: true,
-  }
+  const food = typicalFood(value, kind.label, kind.calories, date)
+  // The protein the meals were planned around, when the snack has one.
+  return { ...food, proteinGrams: kind.proteinGrams ?? food.proteinGrams, usualSnack: true }
 }
 
 /**

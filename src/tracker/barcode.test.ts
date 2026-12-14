@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanBarcode, readLookup, readSearch, scannedFoodEntry } from './barcode.ts'
+import { cleanBarcode, readLookup, readSearch } from './barcode.ts'
 
 // Trimmed from Open Food Facts' real answers.
 const greekYogurt = {
@@ -83,6 +83,23 @@ describe('barcodes', () => {
     expect(result.food.perServing?.fatGrams).toBeNull()
   })
 
+  it('leaves out a label no food could have', () => {
+    // Real: a Fairlife shake entered with 23,000 calories per 100 g (2026-12-13).
+    const shake = {
+      product_name: 'Core power chocolate',
+      serving_quantity: 414,
+      nutriments: { 'energy-kcal_100g': 23000, proteins_100g: 26 },
+    }
+    expect(readSearch({ hits: [shake] })).toEqual([])
+    expect(readLookup('1', { status: 1, product: shake }).status).toBe('notFound')
+    // Olive oil really is this dense.
+    const oil = {
+      product_name: 'Olive oil',
+      nutriments: { 'energy-kcal_100g': 884, fat_100g: 100 },
+    }
+    expect(readSearch({ hits: [oil] })).toHaveLength(1)
+  })
+
   it('does not repeat a brand already in the name', () => {
     const result = readLookup('3017620422003', {
       status: 1,
@@ -108,21 +125,24 @@ describe('barcodes', () => {
     expect(readLookup('1', 'not json').status).toBe('notFound')
   })
 
-  it('refuses amounts the food log would not keep', () => {
-    const nutrients = {
-      calories: 110,
-      proteinGrams: 11,
-      carbGrams: null,
-      fatGrams: 0,
-      fiberGrams: null,
-      sugarGrams: 14,
-      saturatedFatGrams: 0,
-      sodiumMilligrams: 60,
-    }
-    expect(scannedFoodEntry('Yogurt', nutrients, '2026-11-02')?.calories).toBe(110)
-    expect(scannedFoodEntry('Yogurt', { ...nutrients, calories: 0 }, '2026-11-02')).toBeNull()
-    expect(
-      scannedFoodEntry('Oil', { ...nutrients, calories: 2700, fatGrams: 310 }, '2026-11-02'),
-    ).toBeNull()
+  it('reads the rest of the label, turning grams into milligrams and micrograms', () => {
+    const result = readLookup('1', {
+      status: 1,
+      product: {
+        product_name: 'Milk',
+        nutriments: {
+          'energy-kcal_serving': 80,
+          calcium_serving: 0.38,
+          'vitamin-d_serving': 0.000005,
+          cholesterol_serving: 0.005,
+        },
+      },
+    })
+    if (result.status !== 'found') throw new Error('expected a food')
+    const more = result.food.perServing?.more
+    expect(more?.calciumMilligrams).toBeCloseTo(380)
+    expect(more?.vitaminDMicrograms).toBeCloseTo(5)
+    expect(more?.cholesterolMilligrams).toBeCloseTo(5)
+    expect(more?.ironMilligrams).toBeUndefined()
   })
 })

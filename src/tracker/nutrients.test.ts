@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readLikes, type LikesData } from '../likes/likesStorage.ts'
 import type { HallDayMenu, MenuItem } from '../menuTypes.ts'
 import { dayPlan } from './dayPlan.ts'
-import { fillMealNutrients, nutrientLine, nutrientsFromMenu, type Nutrients } from './nutrients.ts'
+import { fillMealNutrients, nutrientLine, nutritionFromMenu, type Nutrients } from './nutrients.ts'
 import { food, loggedMeal, testProfile } from './testFixtures.ts'
 
 const date = '2026-11-11'
@@ -50,7 +50,7 @@ const salmonLunch = {
 
 describe('nutrients of logged plates', () => {
   it('works out a plate from the menu, counting servings', () => {
-    const nutrients = nutrientsFromMenu(salmonLunch.dishes, menu)
+    const nutrients = nutritionFromMenu(salmonLunch.dishes, menu)?.nutrients
     expect(nutrients?.proteinGrams).toBe(34 * 1.5 + 3)
     expect(nutrients?.sodiumMilligrams).toBe(400 * 1.5 + 30)
     expect(nutrients?.saturatedFatGrams).toBe(2 * 1.5 + 2)
@@ -58,7 +58,7 @@ describe('nutrients of logged plates', () => {
 
   it('gives up when a dish is not on the menu, rather than counting it as nothing', () => {
     const typedIn = [{ name: 'Chipotle bowl', stationName: 'Not from the menu' }]
-    expect(nutrientsFromMenu(typedIn, menu)).toBeNull()
+    expect(nutritionFromMenu(typedIn, menu)).toBeNull()
   })
 
   it("fills in the menu day's older plates once, and leaves other days alone", () => {

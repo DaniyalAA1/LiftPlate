@@ -7,17 +7,19 @@ test('a food looked up on Today counts every nutrient, and survives a reload', a
   const phone = await openOnPhone(page, { at: MONDAY_DINNER })
   await openTab(page, 'Today')
   const addFood = page.getByRole('region', { name: 'Add a snack or food' })
-  await addFood.getByLabel('Describe anything you ate').fill('steak burrito')
-  await addFood.getByRole('button', { name: 'Look it up' }).click()
-  await addFood.getByRole('button', { name: 'Use this' }).first().click()
-  await addFood.getByRole('button', { name: 'Add food' }).first().click()
+  const search = addFood.getByLabel('What did you eat?')
+  const chosen = addFood.getByRole('region', { name: 'Chosen food' })
+  await search.fill('steak burrito from the food truck')
+  await addFood.getByRole('button', { name: /Look it up|Search every brand/ }).click()
+  await addFood.getByRole('list', { name: 'Estimate' }).getByRole('button').click()
+  await chosen.getByRole('button', { name: 'Add food' }).click()
   await expect(page.getByText('Added Steak burrito (840 calories)')).toBeVisible()
 
   // A packaged food from the global label database.
-  await addFood.getByLabel('Describe anything you ate').fill('chobani zero sugar')
-  await addFood.getByRole('button', { name: 'Look it up' }).click()
-  await addFood.getByRole('button', { name: 'Use this' }).nth(1).click()
-  await addFood.getByRole('button', { name: 'Add food' }).first().click()
+  await search.fill('chobani zero sugar')
+  await addFood.getByRole('button', { name: /Look it up|Search every brand/ }).click()
+  await addFood.getByRole('list', { name: 'Package labels' }).getByRole('button').first().click()
+  await chosen.getByRole('button', { name: 'Add food' }).click()
 
   const protein = page.getByRole('progressbar', { name: 'Protein eaten today' })
   await expect(protein).toHaveAttribute('aria-valuenow', '54')
@@ -40,6 +42,34 @@ test("a student's own plate from the menu fills in the day's numbers", async ({ 
   await openTab(page, 'Today')
   const protein = page.getByRole('progressbar', { name: 'Protein eaten today' })
   expect(Number(await protein.getAttribute('aria-valuenow'))).toBeGreaterThan(5)
+  await phone.expectHealthy()
+})
+
+test('a Chipotle burrito logs as dinner with all of its nutrition', async ({ page }) => {
+  const phone = await openOnPhone(page, { at: MONDAY_DINNER })
+  await page.getByText('Ate something else? Log your own plate').click()
+  const outside = page.getByRole('region', { name: 'Not from ISR' })
+  await outside.getByLabel('What did you eat?').fill('chipotle chicken burrito with guac')
+  await phone.expectHealthy()
+  await outside.getByRole('button', { name: /^Chipotle chicken burrito/ }).click()
+  await outside.getByText('Add guac, sour cream, or something else').click()
+  await outside.getByRole('button', { name: 'More Sour cream' }).click()
+  await expect(outside.getByText(/^1,315 cal · 62 g protein/)).toBeVisible()
+  await phone.expectHealthy()
+  await outside
+    .getByRole('region', { name: 'Chosen food' })
+    .getByRole('button', { name: 'Add to my dinner' })
+    .click()
+  await page.getByRole('button', { name: 'Log this as my dinner' }).click()
+
+  await openTab(page, 'Today')
+  await expect(page.getByRole('progressbar', { name: 'Sodium eaten today' })).toHaveAttribute(
+    'aria-valuenow',
+    '2610',
+  )
+  const day = page.locator('.day-nutrients')
+  await day.getByText('Vitamins, minerals, and the rest').click()
+  await expect(day.getByRole('listitem').filter({ hasText: /^Vitamin C ≈ / })).toBeVisible()
   await phone.expectHealthy()
 })
 

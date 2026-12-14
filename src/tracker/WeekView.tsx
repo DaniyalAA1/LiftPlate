@@ -4,6 +4,7 @@ import type { Profile } from '../profile/profileTypes.ts'
 import { calculateTargets } from '../profile/targets.ts'
 import { formatAmount, leftText, nutrientRows } from './nutrients.ts'
 import { FoodRow } from './DaySplit.tsx'
+import { MoreNutrientList } from './FoodLabel.tsx'
 import { useFoodLog } from './foodLogContext.ts'
 import { useWorkoutLog } from './workoutLogContext.ts'
 import {
@@ -253,9 +254,15 @@ function WeekNutrientsCard({ report, profile }: { report: WeekReport; profile: P
       </ul>
       {week.daysMissingDetails > 0 && (
         <p className="hint">
-          {week.daysMissingDetails} of these days had something logged as calories only, so the
+          {week.daysMissingDetails} of these days had something with numbers missing, so the
           averages are a little low.
         </p>
+      )}
+      {week.more.more && (
+        <details className="full-label">
+          <summary>Vitamins, minerals, and the rest</summary>
+          <MoreNutrientList info={week.more} />
+        </details>
       )}
     </section>
   )

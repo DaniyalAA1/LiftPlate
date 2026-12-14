@@ -1,25 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  cleanBarcode,
-  lookUpBarcode,
-  scaleNutrients,
-  scannedFoodEntry,
-  type Nutrients,
-  type ScannedFood,
-} from './barcode.ts'
+import { findBarcode } from '../foods/brandFoods.ts'
+import { FoodAmountCard } from '../foods/FoodAmountCard.tsx'
+import type { FoundFood } from '../foods/foundFood.ts'
+import { useFoodDatabase } from '../foods/useFoodDatabase.ts'
+import { cleanBarcode } from './barcode.ts'
 import type { NewFood } from './foodLog.ts'
 
 type ScanState =
   | { step: 'idle' }
   | { step: 'camera' }
   | { step: 'looking'; barcode: string }
-  | { step: 'found'; food: ScannedFood }
+  | { step: 'found'; food: FoundFood }
   | { step: 'notFound'; barcode: string }
   | { step: 'failed'; message: string }
-
-const SERVING_CHOICES = [0.5, 1, 1.5, 2, 3]
-const MAX_GRAMS_EATEN = 2000
-const formatNumber = (amount: number) => Math.round(amount).toLocaleString('en-US')
 
 type ScanBarcodeProps = {
   date: string
@@ -33,16 +26,13 @@ export function ScanBarcode({ date, onAdd, onEnterByHand }: ScanBarcodeProps) {
   const [state, setState] = useState<ScanState>({ step: 'idle' })
   const [typed, setTyped] = useState('')
   const [typedError, setTypedError] = useState<string | null>(null)
+  const { database, load } = useFoodDatabase()
 
   async function lookUp(barcode: string) {
     setState({ step: 'looking', barcode })
     try {
-      const result = await lookUpBarcode(barcode)
-      setState(
-        result.status === 'found'
-          ? { step: 'found', food: result.food }
-          : { step: 'notFound', barcode: result.barcode },
-      )
+      const [food] = await Promise.all([findBarcode(barcode), load()])
+      setState(food ? { step: 'found', food } : { step: 'notFound', barcode })
     } catch (error) {
       console.error('Could not look up the barcode', error)
       setState({
@@ -89,18 +79,20 @@ export function ScanBarcode({ date, onAdd, onEnterByHand }: ScanBarcodeProps) {
 
       {state.step === 'looking' && <p role="status">Looking up {state.barcode}…</p>}
       {state.step === 'found' && (
-        <FoundFood
-          key={state.food.barcode}
+        <FoodAmountCard
+          key={state.food.id}
           food={state.food}
+          database={database}
           date={date}
+          submitLabel="Add food"
           onAdd={add}
-          onCancel={() => setState({ step: 'idle' })}
+          onBack={() => setState({ step: 'idle' })}
         />
       )}
       {state.step === 'notFound' && (
         <div className="notice" role="alert">
           <p>
-            Barcode {state.barcode} isn't in the free food database, or it has no calories listed.
+            Barcode {state.barcode} isn't in the free food databases, or it has no calories listed.
             Enter the numbers from the label instead.
           </p>
           <button
@@ -299,94 +291,5 @@ function CameraScanner({ onFound, onCancel, onFailed }: CameraScannerProps) {
         Cancel
       </button>
     </div>
-  )
-}
-
-function describeNutrients(nutrients: Nutrients): string {
-  const parts = [`${formatNumber(Math.round(nutrients.calories))} cal`]
-  const grams = (amount: number | null, label: string) => {
-    if (amount !== null) parts.push(`${Math.round(amount)} g ${label}`)
-  }
-  grams(nutrients.proteinGrams, 'protein')
-  grams(nutrients.carbGrams, 'carbs')
-  grams(nutrients.fatGrams, 'fat')
-  return parts.join(' · ')
-}
-
-type FoundFoodProps = {
-  food: ScannedFood
-  date: string
-  onAdd: (food: NewFood) => void
-  onCancel: () => void
-}
-
-/** A scanned food: how much was eaten, its numbers, and a button to add it. */
-function FoundFood({ food, date, onAdd, onCancel }: FoundFoodProps) {
-  const [servings, setServings] = useState(1)
-  const [grams, setGrams] = useState('100')
-
-  let eaten: Nutrients | null = null
-  let amountError: string | null = null
-  if (food.perServing !== null) {
-    eaten = scaleNutrients(food.perServing, servings)
-  } else if (food.per100Grams !== null) {
-    const amount = Number(grams)
-    if (Number.isFinite(amount) && amount > 0 && amount <= MAX_GRAMS_EATEN) {
-      eaten = scaleNutrients(food.per100Grams, amount / 100)
-    } else {
-      amountError = `Enter grams from 1 to ${formatNumber(MAX_GRAMS_EATEN)}.`
-    }
-  }
-  const entry = eaten && scannedFoodEntry(food.name, eaten, date)
-  if (eaten && !entry) amountError = 'That amount is outside what the log accepts.'
-
-  return (
-    <section className="found-food" aria-label="Scanned food">
-      <p className="found-food-name">{food.name}</p>
-      {food.perServing !== null ? (
-        <label className="field">
-          <span className="field-label">
-            How many servings?{food.servingLabel && ` One is ${food.servingLabel}.`}
-          </span>
-          <select value={servings} onChange={(event) => setServings(Number(event.target.value))}>
-            {SERVING_CHOICES.map((choice) => (
-              <option key={choice} value={choice}>
-                {choice}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <label className="field">
-          <span className="field-label">How many grams? The label gives numbers per 100 g.</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            value={grams}
-            onChange={(event) => setGrams(event.target.value)}
-          />
-        </label>
-      )}
-      {eaten && <p className="found-food-numbers">{describeNutrients(eaten)}</p>}
-      {amountError && (
-        <p className="field-error" role="alert">
-          {amountError}
-        </p>
-      )}
-      <p className="field-hint">From Open Food Facts, a free database anyone can edit.</p>
-      <div className="found-food-actions">
-        <button
-          type="button"
-          className="primary-button"
-          disabled={!entry}
-          onClick={() => entry && onAdd(entry)}
-        >
-          Add {food.name}
-        </button>
-        <button type="button" className="small-button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </section>
   )
 }

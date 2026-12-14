@@ -1,6 +1,7 @@
 // A week of eating, Monday to Sunday: each day's calories against its target, and the
 // week's deficit (or surplus) against the one the student's goal calls for.
 
+import { addMore, scaleMore, type MoreInfo } from './moreNutrients.ts'
 import {
   addNutrients,
   foodNutrients,
@@ -139,6 +140,8 @@ export type WeekNutrients = {
   days: number
   /** Finished days with a meal or food logged as calories only, so their numbers are low. */
   daysMissingDetails: number
+  /** Vitamins, minerals, and the rest, averaged the same way. */
+  more: MoreInfo
 }
 
 /** The week's nutrients, averaged over the same finished, logged days as the calories. */
@@ -163,5 +166,7 @@ export function weekNutrients(report: WeekReport): WeekNutrients {
   const perDay = Object.fromEntries(
     NUTRIENT_KEYS.map((key) => [key, days === 0 ? 0 : total[key] / days]),
   ) as Nutrients
-  return { perDay, days, daysMissingDetails }
+  const all = addMore(counted.flatMap((day) => [...day.meals, ...day.foods]))
+  const more = all.more ? { ...all, more: scaleMore(all.more, 1 / days) } : {}
+  return { perDay, days, daysMissingDetails, more }
 }

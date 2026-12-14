@@ -2,9 +2,10 @@
 // show each meal's numbers and what is left of the day, and later meals can aim at it.
 
 import type { LikesData, LoggedDish, LoggedMeal } from '../likes/likesStorage.ts'
-import type { HallDayMenu, MenuItem } from '../menuTypes.ts'
+import type { HallDayMenu, MenuItem, Nutrition } from '../menuTypes.ts'
 import type { Targets } from '../profile/targets.ts'
 import type { NewFood } from './foodLog.ts'
+import { addMore, scaleMore, type MoreInfo } from './moreNutrients.ts'
 
 export const NUTRIENT_KEYS = [
   'proteinGrams',
@@ -109,6 +110,61 @@ export function foodNutrients(food: NewFood): { nutrients: Nutrients; complete: 
   return { nutrients, complete }
 }
 
+/** A dish's label as the log's nutrients, for the servings eaten; what it leaves out is null. */
+function dishNutrients(nutrition: Nutrition, servings: number): Record<NutrientKey, number | null> {
+  const amount = (value: number | null) => (value === null ? null : value * servings)
+  return {
+    proteinGrams: amount(nutrition.proteinGrams),
+    carbGrams: amount(nutrition.carbGrams),
+    fatGrams: amount(nutrition.totalFatGrams),
+    fiberGrams: amount(nutrition.fiberGrams),
+    sugarGrams: amount(nutrition.sugarGrams),
+    saturatedFatGrams: amount(nutrition.saturatedFatGrams),
+    sodiumMilligrams: amount(nutrition.sodiumMilligrams),
+  }
+}
+
+/** Everything a logged meal saves about its nutrition, besides calories. */
+export type MealNutrition = MoreInfo & { nutrients: Nutrients; nutrientsIncomplete?: boolean }
+
+/**
+ * A whole meal's nutrition: dishes from the menu and foods from anywhere else, added
+ * together. Every way of logging a meal uses this, so none can leave numbers out.
+ */
+export function mealNutrition(
+  dishes: { nutrition: Nutrition; servings: number }[],
+  foods: NewFood[] = [],
+): MealNutrition {
+  const amounts: Partial<Record<NutrientKey, number | null>>[] = [
+    ...dishes.map(({ nutrition, servings }) => dishNutrients(nutrition, servings)),
+    ...foods,
+  ]
+  let complete = true
+  let nutrients = NO_NUTRIENTS
+  for (const amount of amounts) {
+    nutrients = addNutrients(
+      nutrients,
+      Object.fromEntries(
+        NUTRIENT_KEYS.map((key) => {
+          const known = amount[key] ?? null
+          if (known === null) complete = false
+          return [key, known ?? 0]
+        }),
+      ) as Nutrients,
+    )
+  }
+  return {
+    nutrients: roundedNutrients(nutrients),
+    ...(complete ? {} : { nutrientsIncomplete: true }),
+    ...addMore([
+      ...dishes.map(({ nutrition, servings }) =>
+        nutrition.more ? { more: scaleMore(nutrition.more, servings) } : {},
+      ),
+      ...foods,
+    ]),
+  }
+}
+
 /** Every station in a day's menu, meals and self-serve bars. */
 function menuItems(menu: HallDayMenu): { item: MenuItem; stationName: string }[] {
   const stations = [...menu.meals.flatMap((meal) => meal.stations), ...menu.selfServeBars]
@@ -118,45 +174,42 @@ function menuItems(menu: HallDayMenu): { item: MenuItem; stationName: string }[]
 }
 
 /**
- * A logged plate's nutrients worked out from the day's menu, for plates logged before they
- * were saved. Null when any dish is not on the menu or has no nutrition label.
+ * A logged plate's nutrition worked out from the day's menu, for plates logged before all of
+ * it was saved. Null when any dish is not on the menu or has no nutrition label.
  */
-export function nutrientsFromMenu(dishes: LoggedDish[], menu: HallDayMenu): Nutrients | null {
+export function nutritionFromMenu(dishes: LoggedDish[], menu: HallDayMenu): MealNutrition | null {
   if (dishes.length === 0) return null
   const items = menuItems(menu)
-  let total = NO_NUTRIENTS
+  const found: { nutrition: Nutrition; servings: number }[] = []
+  const foods: NewFood[] = []
   for (const dish of dishes) {
+    if (dish.food) {
+      foods.push(dish.food)
+      continue
+    }
     const sameName = items.filter((entry) => entry.item.name === dish.name)
-    const found = sameName.find((entry) => entry.stationName === dish.stationName) ?? sameName[0]
-    const nutrition = found?.item.nutrition
-    if (!nutrition) return null
-    const servings = dish.servings ?? 1
-    const amount = (value: number | null) => (value ?? 0) * servings
-    total = addNutrients(total, {
-      proteinGrams: amount(nutrition.proteinGrams),
-      carbGrams: amount(nutrition.carbGrams),
-      fatGrams: amount(nutrition.totalFatGrams),
-      fiberGrams: amount(nutrition.fiberGrams),
-      sugarGrams: amount(nutrition.sugarGrams),
-      saturatedFatGrams: amount(nutrition.saturatedFatGrams),
-      sodiumMilligrams: amount(nutrition.sodiumMilligrams),
-    })
+    const match = sameName.find((entry) => entry.stationName === dish.stationName) ?? sameName[0]
+    if (!match?.item.nutrition) return null
+    found.push({ nutrition: match.item.nutrition, servings: dish.servings ?? 1 })
   }
-  return roundedNutrients(total)
+  return mealNutrition(found, foods)
 }
 
 /**
- * Fills in the nutrients of the menu day's logged plates that were saved without them.
+ * Fills in the menu day's logged plates that were saved without all their nutrition.
  * Returns the same data when there is nothing to fill, so it can run on every menu load.
  */
 export function fillMealNutrients(likes: LikesData, menu: HallDayMenu): LikesData {
   let changed = false
   const meals = likes.meals.map((meal): LoggedMeal => {
-    if (meal.nutrients !== undefined || meal.date !== menu.date) return meal
-    const nutrients = nutrientsFromMenu(meal.dishes, menu)
-    if (nutrients === null) return meal
+    if (meal.date !== menu.date || (meal.nutrients !== undefined && meal.more !== undefined))
+      return meal
+    const nutrition = nutritionFromMenu(meal.dishes, menu)
+    // A menu gathered before the rest of the label was saved has nothing to add.
+    if (nutrition === null || (meal.nutrients !== undefined && nutrition.more === undefined))
+      return meal
     changed = true
-    return { ...meal, nutrients }
+    return { ...meal, ...nutrition, nutrients: meal.nutrients ?? nutrition.nutrients }
   })
   return changed ? { ...likes, meals } : likes
 }

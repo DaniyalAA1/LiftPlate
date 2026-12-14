@@ -11,6 +11,7 @@ import {
   formatAmount,
   leftText,
   nutrientRows,
+  mealNutrition,
   nutrientsOfTotals,
   type Nutrients,
 } from '../tracker/nutrients.ts'
@@ -477,7 +478,12 @@ export function SuggestedPlate({
       date: menuDate,
       mealName: meal.name,
       calories: plate.totals.calories,
-      nutrients: nutrientsOfTotals(totalsOf(plate.parts)),
+      ...mealNutrition(
+        plate.parts.map((part) => ({
+          nutrition: part.item.nutrition!,
+          servings: part.servings,
+        })),
+      ),
       dishes: plate.parts.map((part) => ({
         name: part.item.name,
         stationName: part.stationName,

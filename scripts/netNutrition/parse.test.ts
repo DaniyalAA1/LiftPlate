@@ -81,6 +81,13 @@ describe('parseNutritionLabel', () => {
       saturatedFatGrams: 0.5,
       carbGrams: 11,
       servingGrams: 31,
+      // Calcium and iron are printed as 2% each. Potassium is "NA", so it is left out.
+      more: {
+        transFatGrams: 0,
+        cholesterolMilligrams: 0,
+        calciumMilligrams: 20,
+        ironMilligrams: 0.36,
+      },
     })
   })
 

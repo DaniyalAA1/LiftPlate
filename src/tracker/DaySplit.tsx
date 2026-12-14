@@ -1,6 +1,7 @@
 import type { LoggedMeal } from '../likes/likesStorage.ts'
 import type { DayPlan } from './dayPlan.ts'
 import type { FoodEntry } from './foodLog.ts'
+import { FoodLabel, FullLabel } from './FoodLabel.tsx'
 import { nutrientLine, NUTRIENT_KEYS } from './nutrients.ts'
 
 const formatNumber = (amount: number) => Math.round(amount).toLocaleString('en-US')
@@ -49,6 +50,13 @@ export function DaySplit({
                     ? 'Only calories were saved for this meal.'
                     : nutrientLine(meal.nutrients)}
               </span>
+              {meal.status === 'eaten' && meal.nutrients !== null && (
+                <FullLabel
+                  core={meal.nutrients}
+                  info={meal.meal}
+                  name={meal.mealName.toLowerCase()}
+                />
+              )}
             </span>
             <span className="eaten-calories">
               {meal.status === 'planned' && 'about '}
@@ -105,6 +113,7 @@ export function FoodRow({ food, onRemove }: { food: FoodEntry; onRemove?: (id: s
             ? nutrientLine(food)
             : 'Calories only'}
         </span>
+        <FoodLabel food={food} />
       </span>
       <span className="eaten-calories">{formatNumber(food.calories)} cal</span>
       {onRemove && (

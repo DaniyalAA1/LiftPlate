@@ -1,14 +1,15 @@
 // Looks up a packaged food by its barcode in Open Food Facts, a free, open food database
 // that needs no key (https://world.openfoodfacts.org). Only the barcode number is sent.
 
-import { MAX_FOOD_CALORIES, MAX_FOOD_GRAMS, MAX_FOOD_NAME_LENGTH, type NewFood } from './foodLog.ts'
-import { MAX_SODIUM_MILLIGRAMS } from './nutrients.ts'
+import { isPossiblePer100Grams } from '../foods/foodAmounts.ts'
+import { MAX_FOOD_NAME_LENGTH } from './foodLog.ts'
+import { scaleMore, type MoreKey, type MoreNutrients } from './moreNutrients.ts'
 
 const LOOKUP_URL = 'https://world.openfoodfacts.org/api/v2/product/'
 // Search by name, for "Describe it": the same database, answering with the best matches.
 const SEARCH_URL = 'https://search.openfoodfacts.org/search'
 const FIELDS = 'code,product_name,brands,serving_size,serving_quantity,nutriments'
-const SEARCH_RESULTS = 4
+const SEARCH_RESULTS = 5
 
 export type Nutrients = {
   calories: number
@@ -19,6 +20,49 @@ export type Nutrients = {
   sugarGrams: number | null
   saturatedFatGrams: number | null
   sodiumMilligrams: number | null
+  /** Everything else the label lists, such as calcium and vitamin C. */
+  more?: MoreNutrients
+}
+
+// The database's name for each of the rest, which it keeps in grams, and how many of our
+// units (grams, milligrams, or micrograms) are in one gram.
+const MORE_FIELDS: Partial<Record<MoreKey, [string, number]>> = {
+  omega3Grams: ['omega-3-fat', 1],
+  monounsaturatedFatGrams: ['monounsaturated-fat', 1],
+  polyunsaturatedFatGrams: ['polyunsaturated-fat', 1],
+  transFatGrams: ['trans-fat', 1],
+  cholesterolMilligrams: ['cholesterol', 1e3],
+  addedSugarGrams: ['added-sugars', 1],
+  caffeineMilligrams: ['caffeine', 1e3],
+  potassiumMilligrams: ['potassium', 1e3],
+  calciumMilligrams: ['calcium', 1e3],
+  ironMilligrams: ['iron', 1e3],
+  magnesiumMilligrams: ['magnesium', 1e3],
+  phosphorusMilligrams: ['phosphorus', 1e3],
+  zincMilligrams: ['zinc', 1e3],
+  copperMilligrams: ['copper', 1e3],
+  seleniumMicrograms: ['selenium', 1e6],
+  vitaminAMicrograms: ['vitamin-a', 1e6],
+  vitaminCMilligrams: ['vitamin-c', 1e3],
+  vitaminDMicrograms: ['vitamin-d', 1e6],
+  vitaminEMilligrams: ['vitamin-e', 1e3],
+  vitaminKMicrograms: ['vitamin-k', 1e6],
+  thiaminMilligrams: ['vitamin-b1', 1e3],
+  riboflavinMilligrams: ['vitamin-b2', 1e3],
+  niacinMilligrams: ['vitamin-pp', 1e3],
+  vitaminB6Milligrams: ['vitamin-b6', 1e3],
+  folateMicrograms: ['vitamin-b9', 1e6],
+  vitaminB12Micrograms: ['vitamin-b12', 1e6],
+  cholineMilligrams: ['choline', 1e3],
+}
+
+function moreFrom(nutriments: Record<string, unknown>, suffix: string): MoreNutrients {
+  return Object.fromEntries(
+    Object.entries(MORE_FIELDS).flatMap(([key, [field, unitsPerGram]]) => {
+      const grams = numberOrNull(nutriments[`${field}${suffix}`])
+      return grams === null ? [] : [[key, grams * unitsPerGram]]
+    }),
+  )
 }
 
 export type ScannedFood = {
@@ -51,6 +95,7 @@ function numberOrNull(value: unknown): number | null {
 function nutrientsFrom(nutriments: Record<string, unknown>, suffix: string): Nutrients | null {
   const calories = numberOrNull(nutriments[`energy-kcal${suffix}`])
   if (calories === null) return null
+  const more = moreFrom(nutriments, suffix)
   return {
     calories,
     proteinGrams: numberOrNull(nutriments[`proteins${suffix}`]),
@@ -61,6 +106,7 @@ function nutrientsFrom(nutriments: Record<string, unknown>, suffix: string): Nut
     saturatedFatGrams: numberOrNull(nutriments[`saturated-fat${suffix}`]),
     // The database keeps sodium in grams.
     sodiumMilligrams: milligrams(numberOrNull(nutriments[`sodium${suffix}`])),
+    ...(Object.keys(more).length > 0 ? { more } : {}),
   }
 }
 
@@ -79,6 +125,7 @@ export function scaleNutrients(nutrients: Nutrients, factor: number): Nutrients 
     sugarGrams: scale(nutrients.sugarGrams),
     saturatedFatGrams: scale(nutrients.saturatedFatGrams),
     sodiumMilligrams: scale(nutrients.sodiumMilligrams),
+    ...(nutrients.more ? { more: scaleMore(nutrients.more, factor) } : {}),
   }
 }
 
@@ -120,6 +167,10 @@ function productFood(barcode: string, product: Record<string, unknown>): Scanned
     nutrientsFrom(nutriments, '_serving') ??
     (per100Grams && servingGrams ? scaleNutrients(per100Grams, servingGrams / 100) : null)
   if (perServing === null && per100Grams === null) return null
+  // A volunteer's typo once gave a protein shake 95,220 calories.
+  const sized =
+    per100Grams ?? (servingGrams ? scaleNutrients(perServing!, 100 / servingGrams) : null)
+  if (sized !== null && !isPossiblePer100Grams(sized)) return null
 
   const productName = typeof product.product_name === 'string' ? product.product_name.trim() : ''
   // The product page gives brands as "Chobani, Danone"; search gives ["xx:chobani"].
@@ -147,36 +198,4 @@ export async function lookUpBarcode(barcode: string): Promise<LookupResult> {
   if (response.status === 404) return { status: 'notFound', barcode }
   if (!response.ok) throw new Error(`Food database answered with status ${response.status}`)
   return readLookup(barcode, await response.json())
-}
-
-const round = (grams: number | null) => (grams === null ? null : Math.round(grams * 10) / 10)
-
-/** The food log entry for an amount of a scanned food, or null if it is not a sensible amount. */
-export function scannedFoodEntry(name: string, nutrients: Nutrients, date: string): NewFood | null {
-  const calories = Math.round(nutrients.calories)
-  if (calories <= 0 || calories > MAX_FOOD_CALORIES) return null
-  const grams = [
-    nutrients.proteinGrams,
-    nutrients.carbGrams,
-    nutrients.fatGrams,
-    nutrients.fiberGrams,
-    nutrients.sugarGrams,
-    nutrients.saturatedFatGrams,
-  ]
-  if (grams.some((amount) => amount !== null && amount > MAX_FOOD_GRAMS)) return null
-  if (nutrients.sodiumMilligrams !== null && nutrients.sodiumMilligrams > MAX_SODIUM_MILLIGRAMS)
-    return null
-  return {
-    date,
-    name,
-    calories,
-    proteinGrams: round(nutrients.proteinGrams),
-    carbGrams: round(nutrients.carbGrams),
-    fatGrams: round(nutrients.fatGrams),
-    fiberGrams: round(nutrients.fiberGrams),
-    sugarGrams: round(nutrients.sugarGrams),
-    saturatedFatGrams: round(nutrients.saturatedFatGrams),
-    sodiumMilligrams:
-      nutrients.sodiumMilligrams === null ? null : Math.round(nutrients.sodiumMilligrams),
-  }
 }

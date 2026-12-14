@@ -4,8 +4,9 @@
 
 import type { Meal, MenuItem, Station } from '../menuTypes.ts'
 import { meatKind } from './redMeat.ts'
-import type { LoggedDish } from '../likes/likesStorage.ts'
-import { totalsOf, type PlatePart } from './plateBuilder.ts'
+import type { LoggedDish, LoggedMeal } from '../likes/likesStorage.ts'
+import type { NewFood } from '../tracker/foodLog.ts'
+import { mealNutrition, type MealNutrition } from '../tracker/nutrients.ts'
 
 export type MenuDish = { item: MenuItem; stationName: string }
 /** A dish on the student's own plate. `treat` stays set on a planned treat kept while editing. */
@@ -76,26 +77,44 @@ export function changeServings(picks: OwnPick[], itemId: number, change: number)
     .filter((pick) => pick.servings > 0)
 }
 
-function asParts(picks: OwnPick[]): PlatePart[] {
-  return picks.map((pick) => ({ role: 'main', ...pick }))
-}
-
-export function ownPlateTotals(picks: OwnPick[]) {
-  return totalsOf(asParts(picks))
+/** Everything on the plate added up, as the log saves it. */
+export function ownPlateNutrition(
+  picks: OwnPick[],
+  foods: NewFood[] = [],
+): MealNutrition & { calories: number } {
+  const calories =
+    picks.reduce((sum, pick) => sum + (pick.item.nutrition?.calories ?? 0) * pick.servings, 0) +
+    foods.reduce((sum, food) => sum + food.calories, 0)
+  return {
+    calories: Math.round(calories),
+    ...mealNutrition(
+      picks.flatMap(({ item, servings }) =>
+        item.nutrition ? [{ nutrition: item.nutrition, servings }] : [],
+      ),
+      foods,
+    ),
+  }
 }
 
 /**
  * The dishes as the meal log keeps them, with red meat noted for the weekly count. Names
  * stay exactly as on the menu, so rating them later teaches the app about that dish.
  */
-export function loggedDishes(picks: OwnPick[]): LoggedDish[] {
-  return picks.map((pick) => ({
+export function loggedDishes(picks: OwnPick[], foods: NewFood[] = []): LoggedDish[] {
+  const dishes = picks.map((pick) => ({
     name: pick.item.name,
     stationName: pick.stationName,
     meat: meatKind(pick.item),
     servings: pick.servings,
     ...(pick.treat ? { treat: true } : {}),
   }))
+  const outside = foods.map((food) => ({
+    name: food.name,
+    stationName: NOT_FROM_MENU,
+    meat: null,
+    food,
+  }))
+  return [...dishes, ...outside]
 }
 
 /**
@@ -106,10 +125,15 @@ export function loggedDishes(picks: OwnPick[]): LoggedDish[] {
 export function picksFromLogged(
   dishes: MenuDish[],
   logged: LoggedDish[],
-): { picks: OwnPick[]; missing: string[] } {
+): { picks: OwnPick[]; foods: NewFood[]; missing: string[] } {
   let picks: OwnPick[] = []
+  const foods: NewFood[] = []
   const missing: string[] = []
   for (const loggedDish of logged) {
+    if (loggedDish.food) {
+      foods.push(loggedDish.food)
+      continue
+    }
     const sameName = dishes.filter((dish) => dish.item.name === loggedDish.name)
     const found =
       sameName.find((dish) => dish.stationName === loggedDish.stationName) ?? sameName[0]
@@ -122,5 +146,21 @@ export function picksFromLogged(
       ? changeServings(picks, found.item.id, servings)
       : [...picks, { ...found, servings, ...(loggedDish.treat ? { treat: true } : {}) }]
   }
-  return { picks, missing }
+  return { picks, foods, missing }
+}
+
+/**
+ * A meal logged as only a name and its numbers, before foods were saved with the dish, as a
+ * food that can be edited. Null for any other meal.
+ */
+export function oldOutsideFood(meal: LoggedMeal): NewFood | null {
+  const [only] = meal.dishes
+  if (meal.dishes.length !== 1 || only.food || only.stationName !== NOT_FROM_MENU) return null
+  if (meal.calories === undefined) return null
+  return {
+    date: meal.date,
+    name: only.name,
+    calories: meal.calories,
+    ...(meal.nutrients ?? { proteinGrams: null, carbGrams: null, fatGrams: null }),
+  }
 }

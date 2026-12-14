@@ -29,18 +29,22 @@ export type FoodEstimate = {
   confidence: 'high' | 'medium' | 'low'
   /** One short line on what was assumed, such as "Assumed white rice and a full scoop". */
   note: string
+  /** A plain generic food it is closest to, for the vitamins and minerals. */
+  similarFood: string
 }
 
 export const ESTIMATE_INSTRUCTIONS = `You estimate the nutrition of one food or meal a college student describes, so they can log it. It may be from a restaurant chain, a local restaurant, a bar, a grocery store, a packaged brand, or homemade.
 
 - If it is a packaged product or a chain restaurant item whose published nutrition you know (for example Fairlife Core Power, Chobani Zero Sugar, Chipotle, Starbucks), use those published numbers and set "source" to "label".
 - Otherwise estimate a typical portion as served in the US, set "source" to "estimate", and say in "note" what you assumed (portion, cooking, sides).
+- Grams next to a protein drink, bar, or yogurt ("Core Power 26g") mean its protein, not its size.
 - If the student gives an amount (2 slices, a large, half), use it. If several items are listed, give the total for all of them.
 - "confidence": "high" for published numbers, "medium" for a common dish, "low" when the description is vague.
+- "similarFood": the closest plain food in a general food table, without brands, such as "burrito, chicken, with beans and rice" or "milk, chocolate".
 - Sugar is total sugars. Sodium is in milligrams. Every number is for the whole amount eaten.
 
 Reply with only this JSON object and nothing else:
-{"name": "short name, at most 60 characters", "amount": "what the numbers are for", "calories": 0, "proteinGrams": 0, "carbGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "saturatedFatGrams": 0, "sodiumMilligrams": 0, "source": "label or estimate", "confidence": "high, medium, or low", "note": "one short sentence"}
+{"name": "short name, at most 60 characters", "amount": "what the numbers are for", "calories": 0, "proteinGrams": 0, "carbGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "saturatedFatGrams": 0, "sodiumMilligrams": 0, "source": "label or estimate", "confidence": "high, medium, or low", "note": "one short sentence", "similarFood": "plain food name"}
 
 If the text is not a food or drink, reply with {"error": "not food"}.`
 
@@ -82,7 +86,6 @@ export function readEstimate(reply: string): FoodEstimate | null {
   const name = shortText(data.name, MAX_NAME_LENGTH)
   if (
     calories === null ||
-    calories <= 0 ||
     name === '' ||
     proteinGrams === null ||
     carbGrams === null ||
@@ -108,6 +111,7 @@ export function readEstimate(reply: string): FoodEstimate | null {
     confidence:
       data.confidence === 'high' || data.confidence === 'low' ? data.confidence : 'medium',
     note: shortText(data.note, MAX_NOTE_LENGTH),
+    similarFood: shortText(data.similarFood, MAX_NAME_LENGTH),
   }
 }
 

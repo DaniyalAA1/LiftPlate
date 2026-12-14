@@ -2,10 +2,19 @@
 // in this browser's storage, like the profile and ratings. A signed-in student's copy also
 // syncs to their account (see src/account/).
 
+import {
+  isSensibleMore,
+  MAX_MORE_AMOUNT,
+  MORE_KEYS,
+  moreInfo,
+  withSafeMore,
+  type MoreInfo,
+  type MoreKey,
+} from './moreNutrients.ts'
 import { isSensibleAmount, MAX_SODIUM_MILLIGRAMS, type NutrientKey } from './nutrients.ts'
 import { uniqueId } from './uniqueId.ts'
 
-export type FoodEntry = {
+export type FoodEntry = MoreInfo & {
   id: string
   /** The day it was eaten, as YYYY-MM-DD. */
   date: string
@@ -20,7 +29,7 @@ export type FoodEntry = {
   sugarGrams?: number | null
   saturatedFatGrams?: number | null
   sodiumMilligrams?: number | null
-  /** Worked out by the AI from the student's description, not read from a label. */
+  /** Some numbers were worked out from a similar food or by the AI, not read from a label. */
   estimated?: boolean
   /** One of the student's usual snacks, already planned for, so it does not shrink meals. */
   usualSnack?: boolean
@@ -31,12 +40,12 @@ export type FoodEntry = {
 export type NewFood = Omit<FoodEntry, 'id' | 'loggedAt'>
 
 /** One-tap estimates, so logging a snack does not mean looking up its label. */
-export const QUICK_SIZES: { name: string; calories: number; example: string }[] = [
+export const QUICK_SIZES = [
   { name: 'Small snack', calories: 150, example: 'a piece of fruit, a granola bar' },
   { name: 'Medium snack', calories: 300, example: 'chips and a drink, a bagel' },
   { name: 'Large snack', calories: 500, example: 'a sandwich, a big smoothie' },
   { name: 'Meal out', calories: 800, example: 'a burrito, a burger and fries' },
-]
+] as const
 
 export const FOOD_LOG_STORAGE_KEY = 'food-log-v1'
 export const MAX_FOOD_NAME_LENGTH = 60
@@ -67,7 +76,8 @@ function isValidEntry(value: unknown): value is FoodEntry {
     typeof entry.name === 'string' &&
     entry.name.trim() !== '' &&
     typeof entry.calories === 'number' &&
-    entry.calories > 0 &&
+    // Water and diet drinks have none, but their sodium and caffeine count.
+    entry.calories >= 0 &&
     entry.calories <= MAX_FOOD_CALORIES &&
     isGramsOrNull(entry.proteinGrams) &&
     isGramsOrNull(entry.carbGrams) &&
@@ -79,7 +89,7 @@ function isValidEntry(value: unknown): value is FoodEntry {
 
 /** Keeps the food entries that make sense, from storage or an account. */
 export function readFoodLog(stored: unknown): FoodEntry[] {
-  return Array.isArray(stored) ? stored.filter(isValidEntry) : []
+  return Array.isArray(stored) ? stored.filter(isValidEntry).map(withSafeMore) : []
 }
 
 /** Loads the saved food log, dropping anything damaged. */
@@ -125,7 +135,7 @@ export function foodsOn(entries: FoodEntry[], date: string): FoodEntry[] {
  * can be logged again with one tap. The quick sizes and usual snacks have their own buttons.
  */
 export function recentFoods(entries: FoodEntry[]): NewFood[] {
-  const quickNames = new Set(QUICK_SIZES.map((size) => size.name))
+  const quickNames = new Set<string>(QUICK_SIZES.map((size) => size.name))
   const seen = new Set<string>()
   const recent: NewFood[] = []
   for (const entry of [...entries].reverse()) {
@@ -149,6 +159,10 @@ export type FoodFormValues = {
   sugarGrams: string
   saturatedFatGrams: string
   sodiumMilligrams: string
+  /** Vitamins, minerals, and the rest, for the ones filled in. */
+  more: Partial<Record<MoreKey, string>>
+  /** Which of those came from a similar food. Editing one takes it off this list. */
+  moreEstimated: MoreKey[]
 }
 
 export const EMPTY_FOOD_FORM: FoodFormValues = {
@@ -161,6 +175,8 @@ export const EMPTY_FOOD_FORM: FoodFormValues = {
   sugarGrams: '',
   saturatedFatGrams: '',
   sodiumMilligrams: '',
+  more: {},
+  moreEstimated: [],
 }
 
 /** A food's numbers as the form shows them, so a found or estimated food can be edited. */
@@ -177,6 +193,10 @@ export function foodFormValues(food: Omit<NewFood, 'date'>): FoodFormValues {
     sugarGrams: text(food.sugarGrams),
     saturatedFatGrams: text(food.saturatedFatGrams),
     sodiumMilligrams: text(food.sodiumMilligrams),
+    more: Object.fromEntries(
+      Object.entries(food.more ?? {}).map(([key, amount]) => [key, String(amount)]),
+    ),
+    moreEstimated: food.moreEstimated ?? [],
   }
 }
 
@@ -197,7 +217,7 @@ export function readFoodForm(
   if (name.length > MAX_FOOD_NAME_LENGTH)
     return { error: `Keep the name under ${MAX_FOOD_NAME_LENGTH} characters.` }
   const calories = Number(values.calories)
-  if (values.calories.trim() === '' || !Number.isFinite(calories) || calories <= 0)
+  if (values.calories.trim() === '' || !Number.isFinite(calories) || calories < 0)
     return { error: 'Enter the calories, or your best guess.' }
   if (calories > MAX_FOOD_CALORIES)
     return { error: `Calories must be ${MAX_FOOD_CALORIES.toLocaleString('en-US')} or fewer.` }
@@ -218,6 +238,14 @@ export function readFoodForm(
     return {
       error: `Sodium must be from 0 to ${MAX_SODIUM_MILLIGRAMS.toLocaleString('en-US')} mg, or blank.`,
     }
+  const more = MORE_KEYS.flatMap((key): [MoreKey, number][] => {
+    const typed = values.more[key] ?? ''
+    return typed.trim() === '' ? [] : [[key, Number(typed)]]
+  })
+  if (!more.every(([, amount]) => isSensibleMore(amount)))
+    return {
+      error: `Vitamins and minerals must be from 0 to ${MAX_MORE_AMOUNT.toLocaleString('en-US')}, or blank.`,
+    }
   const grams = (amount: number | null | 'invalid') => (amount === 'invalid' ? null : amount)
   return {
     food: {
@@ -231,28 +259,17 @@ export function readFoodForm(
       sugarGrams: grams(sugarGrams),
       saturatedFatGrams: grams(saturatedFatGrams),
       sodiumMilligrams: sodiumMilligrams === null ? null : Math.round(sodiumMilligrams),
+      ...moreInfo(
+        Object.fromEntries(more),
+        values.moreEstimated.filter((key) => more.some(([known]) => known === key)),
+        [],
+      ),
     },
   }
 }
 
-/** Every number of a food multiplied by how many servings were eaten. */
-export function timesServings(food: NewFood, servings: number): NewFood {
-  if (servings === 1) return food
-  const scale = (amount: number | null | undefined) =>
-    amount === null || amount === undefined ? amount : Math.round(amount * servings * 10) / 10
-  return {
-    ...food,
-    name: `${food.name} ×${servings}`,
-    calories: Math.round(food.calories * servings),
-    proteinGrams: scale(food.proteinGrams) ?? null,
-    carbGrams: scale(food.carbGrams) ?? null,
-    fatGrams: scale(food.fatGrams) ?? null,
-    fiberGrams: scale(food.fiberGrams),
-    sugarGrams: scale(food.sugarGrams),
-    saturatedFatGrams: scale(food.saturatedFatGrams),
-    sodiumMilligrams:
-      food.sodiumMilligrams === null || food.sodiumMilligrams === undefined
-        ? food.sodiumMilligrams
-        : Math.round(food.sodiumMilligrams * servings),
-  }
+/** Why the log cannot keep a food this big, or null when it can. */
+export function tooBigToLog(food: NewFood): string | null {
+  if (isValidEntry({ ...food, id: 'new', loggedAt: '' })) return null
+  return `That comes to ${food.calories.toLocaleString('en-US')} calories, more than one entry can hold. Log at most ${MAX_FOOD_CALORIES.toLocaleString('en-US')} calories at a time.`
 }

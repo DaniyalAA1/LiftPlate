@@ -4,6 +4,7 @@
 
 import * as cheerio from 'cheerio'
 import type { Nutrition } from '../../src/menuTypes.js'
+import type { MoreNutrients } from '../../src/tracker/moreNutrients.js'
 
 export type StationLink = { unitId: number; name: string }
 export type MenuLink = { menuId: number; date: string; meal: string }
@@ -132,6 +133,30 @@ function readServingGrams(labelText: string): number | null {
   return match ? Number(match[1]) : null
 }
 
+// The label gives calcium and iron as percents of the FDA's older daily values, the same
+// ones its sodium and fat percents use.
+const CALCIUM_MILLIGRAMS_PER_PERCENT = 1000 / 100
+const IRON_MILLIGRAMS_PER_PERCENT = 18 / 100
+
+/**
+ * Reads the rest of the label. Amounts it lists as "NA" are left out. The site leaves
+ * vitamins A and C blank for every dish, so they are never known.
+ */
+function readMore(text: string): MoreNutrients {
+  const calcium = readAmount(text, 'Calcium', '%')
+  const iron = readAmount(text, 'Iron', '%')
+  const amounts: Record<string, number | null> = {
+    transFatGrams: readAmount(text, 'Trans Fat', 'g'),
+    polyunsaturatedFatGrams: readAmount(text, 'Polyunsaturated Fat', 'g'),
+    monounsaturatedFatGrams: readAmount(text, 'Monounsaturated Fat', 'g'),
+    cholesterolMilligrams: readAmount(text, 'Cholesterol', 'mg'),
+    potassiumMilligrams: readAmount(text, 'Potassium', 'mg'),
+    calciumMilligrams: calcium === null ? null : calcium * CALCIUM_MILLIGRAMS_PER_PERCENT,
+    ironMilligrams: iron === null ? null : Number((iron * IRON_MILLIGRAMS_PER_PERCENT).toFixed(2)),
+  }
+  return Object.fromEntries(Object.entries(amounts).filter(([, amount]) => amount !== null))
+}
+
 /** Reads the nutrition facts off one item's label. Returns null if it is not a label. */
 export function parseNutritionLabel(labelHtml: string): Nutrition | null {
   const $ = cheerio.load(labelHtml)
@@ -149,5 +174,6 @@ export function parseNutritionLabel(labelHtml: string): Nutrition | null {
     saturatedFatGrams: readAmount(text, 'Saturated Fat', 'g'),
     carbGrams: readAmount(text, 'Total Carbohydrate', 'g'),
     servingGrams: readServingGrams(text),
+    more: readMore(text),
   }
 }

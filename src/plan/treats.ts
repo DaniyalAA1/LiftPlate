@@ -3,6 +3,7 @@
 
 import { isUnwanted, predictLike, type LikeModel } from '../likes/learning.ts'
 import type { Meal, MenuItem, Nutrition, Station } from '../menuTypes.ts'
+import { addMore, scaleMore, type MoreInfo, type MoreNutrients } from '../tracker/moreNutrients.ts'
 import { MEAL_NAMES, type MealName } from '../profile/profileTypes.ts'
 import { AVOIDABLE_TAGS, restrictionProblems, type Restrictions } from '../profile/restrictions.ts'
 import { totalsOf, type MealBudget, type Plate, type PlatePart } from './plateBuilder.ts'
@@ -56,6 +57,16 @@ function halfAndHalf(first: number | null, second: number | null): number | null
   return first === null || second === null ? null : (first + second) / 2
 }
 
+/** Half of each flavor's extra nutrients, for the ones both labels list. */
+function halfMore(first: MoreNutrients | undefined, second: MoreNutrients | undefined): MoreInfo {
+  if (!first || !second) return {}
+  const { more, moreMissing = [] } = addMore([{ more: first }, { more: second }])
+  const both = Object.entries(more ?? {}).filter(
+    ([key]) => !moreMissing.some((missing) => missing === key),
+  )
+  return { more: scaleMore(Object.fromEntries(both), 0.5) }
+}
+
 /**
  * The soft serve the machine pours: vanilla, chocolate, and, when both are listed, a
  * swirl that is half of each. The swirl contains every allergen either one does, and
@@ -73,15 +84,20 @@ export function softServeChoices(iceCreamBar: Station): MenuItem[] {
       ...vanilla.traits.filter((tag) => chocolate.traits.includes(tag)),
     ]),
   ]
-  const nutrition = Object.fromEntries(
-    Object.keys(vanilla.nutrition).map((key) => [
-      key,
-      halfAndHalf(
-        vanilla.nutrition![key as keyof Nutrition] ?? null,
-        chocolate.nutrition![key as keyof Nutrition] ?? null,
-      ),
-    ]),
-  ) as Nutrition
+  const { more: vanillaMore, ...vanillaLabel } = vanilla.nutrition
+  const { more: chocolateMore, ...chocolateLabel } = chocolate.nutrition
+  const nutrition = {
+    ...Object.fromEntries(
+      Object.keys(vanillaLabel).map((key) => [
+        key,
+        halfAndHalf(
+          vanillaLabel[key as keyof typeof vanillaLabel] ?? null,
+          chocolateLabel[key as keyof typeof chocolateLabel] ?? null,
+        ),
+      ]),
+    ),
+    ...halfMore(vanillaMore, chocolateMore),
+  } as Nutrition
   const swirl: MenuItem = { ...vanilla, id: -vanilla.id, name: SWIRL_NAME, traits, nutrition }
   return [...flavors, swirl]
 }

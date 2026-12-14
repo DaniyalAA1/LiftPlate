@@ -1,4 +1,6 @@
 import type { Targets } from '../profile/targets.ts'
+import { MoreNutrientList } from './FoodLabel.tsx'
+import type { MoreInfo } from './moreNutrients.ts'
 import {
   formatAmount,
   leftText,
@@ -21,8 +23,11 @@ export function DayNutrients({
   eaten,
   targets,
   missingDetails,
+  more,
 }: {
   eaten: Nutrients
+  /** Vitamins, minerals, and the rest of everything eaten today. */
+  more: MoreInfo
   targets: Targets
   missingDetails: string[]
 }) {
@@ -64,9 +69,19 @@ export function DayNutrients({
       </p>
       {missingDetails.length > 0 && (
         <p className="hint">
-          Counted as calories only, without the other numbers: {missingDetails.join(', ')}. The
-          totals above may be a little low.
+          Some numbers aren’t on the label for: {missingDetails.join(', ')}. The totals above may be
+          a little low.
         </p>
+      )}
+      {more.more && (
+        <details className="full-label">
+          <summary>Vitamins, minerals, and the rest</summary>
+          <MoreNutrientList info={more} />
+          <p className="hint">
+            Compared with the FDA’s daily amounts for adults (the NIH’s for omega-3). Dining hall
+            labels leave out most vitamins.
+          </p>
+        </details>
       )}
     </div>
   )

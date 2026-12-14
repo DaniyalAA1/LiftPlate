@@ -3536,3 +3536,94 @@ h2 .workout-name-button {
 .day-after-list .nutrient-over .nutrient-left {
   color: var(--error);
 }
+
+/* Finding a food and how much of it was eaten. */
+.amount-row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.amount-row input,
+.amount-row select {
+  width: 100%;
+  min-width: 0;
+}
+
+.amount-unit {
+  margin: 0 0 12px;
+}
+
+.chipotle-builder {
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.chipotle-builder legend {
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.chipotle-builder .plate-parts li {
+  grid-template-columns: 1fr auto;
+}
+
+.chipotle-builder .plate-dish,
+.chipotle-builder .plate-where {
+  grid-column: 1;
+}
+
+.chipotle-builder .servings-stepper {
+  grid-column: 2;
+}
+
+/* These lists sit inside folded sections, whose own lists are indented bullet points. */
+.own-plate .own-plate-results,
+.own-plate .plate-parts,
+.full-label .plate-parts,
+.full-label .day-after-list {
+  padding-left: 0;
+}
+
+/* Two or three lines of text need gentler corners than a one-line button. */
+.own-plate-results .own-plate-add {
+  border-radius: 16px;
+}
+
+.amount-row select {
+  height: 48px;
+  padding: 0 10px;
+  border: 2px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+/* A food's whole label, folded under its name. */
+.full-label {
+  margin: 6px 0;
+}
+
+.full-label summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.more-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 10px;
+}
+
+.more-fields input {
+  width: 100%;
+  min-width: 0;
+}

@@ -8,3 +8,4 @@ package-lock.json
 .githooks
 *.md
 e2e/menus
+src/foods/data

@@ -5,6 +5,8 @@
 import type { DishRating } from './learning.ts'
 
 import type { MeatKind } from '../plan/redMeat.ts'
+import { withSafeMore, type MoreInfo } from '../tracker/moreNutrients.ts'
+import type { NewFood } from '../tracker/foodLog.ts'
 import { readNutrients, type Nutrients } from '../tracker/nutrients.ts'
 
 export type LoggedDish = {
@@ -16,9 +18,11 @@ export type LoggedDish = {
   treat?: boolean
   /** How many servings were taken, so the plate can be edited later. Missing on older logs. */
   servings?: number
+  /** A food from somewhere else, with its numbers, so the plate can be edited later. */
+  food?: NewFood
 }
 
-export type LoggedMeal = {
+export type LoggedMeal = MoreInfo & {
   id: string
   /** The menu day, as YYYY-MM-DD. */
   date: string
@@ -39,7 +43,7 @@ export type LoggedMeal = {
 }
 
 /** What a screen gives when the student logs a meal. */
-export type NewLoggedMeal = {
+export type NewLoggedMeal = MoreInfo & {
   date: string
   mealName: string
   dishes: LoggedDish[]
@@ -96,7 +100,9 @@ function withSafeNutrients(meal: LoggedMeal): LoggedMeal {
 export function readLikes(stored: unknown): LikesData {
   const likes = (stored ?? {}) as Partial<LikesData>
   return {
-    meals: Array.isArray(likes.meals) ? likes.meals.filter(isValidMeal).map(withSafeNutrients) : [],
+    meals: Array.isArray(likes.meals)
+      ? likes.meals.filter(isValidMeal).map(withSafeNutrients).map(withSafeMore)
+      : [],
     ratings: Array.isArray(likes.ratings) ? likes.ratings.filter(isValidRating) : [],
   }
 }

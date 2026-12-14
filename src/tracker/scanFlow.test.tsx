@@ -69,20 +69,22 @@ describe('logging food by barcode', () => {
     openToday()
     lookUp('0894700 010045')
 
-    const found = await screen.findByRole('region', { name: 'Scanned food' })
+    const found = await screen.findByRole('region', { name: 'Chosen food' })
     expect(within(found).getByText('Chobani Greek Yogurt Strawberry')).toBeTruthy()
-    expect(within(found).getByText('110 cal · 11 g protein · 15 g carbs · 0 g fat')).toBeTruthy()
+    expect(within(found).getByText(/^110 cal · 11 g protein · 15 g carbs · 0 g fat/)).toBeTruthy()
 
-    fireEvent.change(within(found).getByLabelText(/How many servings/), { target: { value: '2' } })
+    fireEvent.change(within(found).getByLabelText('How many?'), { target: { value: '2' } })
     expect(within(found).getByText(/^220 cal/)).toBeTruthy()
-    fireEvent.click(within(found).getByRole('button', { name: /^Add Chobani/ }))
+    fireEvent.click(within(found).getByRole('button', { name: 'Add food' }))
 
-    expect(screen.getByText(/Added Chobani Greek Yogurt Strawberry \(220 calories\)/)).toBeTruthy()
+    expect(
+      screen.getByText(/Added Chobani Greek Yogurt Strawberry ×2 \(220 calories\)/),
+    ).toBeTruthy()
     const saved = JSON.parse(localStorage.getItem('food-log-v1')!)
     expect(saved).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          name: 'Chobani Greek Yogurt Strawberry',
+          name: 'Chobani Greek Yogurt Strawberry ×2',
           calories: 220,
           proteinGrams: 22,
         }),
@@ -94,7 +96,7 @@ describe('logging food by barcode', () => {
     openToday()
     lookUp('12345678')
 
-    expect(await screen.findByText(/isn't in the free food database/)).toBeTruthy()
+    expect(await screen.findByText(/isn't in the free food databases/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Enter the numbers' }))
     expect(screen.getByLabelText('What was it?')).toBeTruthy()
     expect(screen.getByText('Know the numbers? Enter them').closest('details')!.open).toBe(true)

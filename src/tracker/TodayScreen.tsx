@@ -15,7 +15,9 @@ import {
 import { useFoodLog } from './foodLogContext.ts'
 import { dayPlan } from './dayPlan.ts'
 import { DayNutrients } from './DayNutrients.tsx'
-import { DescribeFood } from './DescribeFood.tsx'
+import { FoodFinder } from '../foods/FoodFinder.tsx'
+import { typicalFood } from '../foods/typicalFoods.ts'
+import { addMore } from './moreNutrients.ts'
 import { FoodNumbersForm } from './FoodForm.tsx'
 import { DaySplit, FoodRow } from './DaySplit.tsx'
 import { adjustStyleLabel } from './mealAdjustment.ts'
@@ -144,6 +146,7 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
             eaten={plan.eatenNutrients}
             targets={dayTargets}
             missingDetails={plan.missingDetails}
+            more={addMore([...meals, ...foods])}
           />
         )}
         {plan && profile ? (
@@ -204,23 +207,16 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
             </button>
           </div>
         )}
-        <DescribeFood date={today} onAdd={add} />
-        <p className="hint">No time? Tap the closest size. A guess is fine.</p>
+        <FoodFinder date={today} onAdd={add} />
+        <p className="hint">
+          No time? Tap the closest size, and typical nutrition for it is logged.
+        </p>
         <div className="quick-sizes">
           {QUICK_SIZES.map((size) => (
             <button
               key={size.name}
               type="button"
-              onClick={() =>
-                add({
-                  date: today,
-                  name: size.name,
-                  calories: size.calories,
-                  proteinGrams: null,
-                  carbGrams: null,
-                  fatGrams: null,
-                })
-              }
+              onClick={() => add(typicalFood(size.name, size.name, size.calories, today))}
             >
               <span className="quick-size-name">{size.name}</span>
               <span className="quick-size-detail">

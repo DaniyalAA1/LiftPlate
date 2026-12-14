@@ -1,6 +1,8 @@
 // The shape of the menu data file. The gathering script writes it and the app reads it,
 // so both import these types and cannot drift apart.
 
+import type { MoreNutrients } from './tracker/moreNutrients.js'
+
 /** Amounts for one serving. A value is null when the dining label does not list it. */
 export type Nutrition = {
   calories: number | null
@@ -13,6 +15,8 @@ export type Nutrition = {
   carbGrams: number | null
   /** What one serving weighs, from the label, such as 31 for "1/96 Slice (31g)". */
   servingGrams?: number | null
+  /** The rest of the label, where it lists them. Missing on menus gathered before 2026-12-13. */
+  more?: MoreNutrients
 }
 
 export type MenuItem = {

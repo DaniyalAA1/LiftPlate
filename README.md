@@ -71,6 +71,19 @@ npx vercel crons run '/api/refresh-menu?daysAhead=0'
 
 The job needs two settings on the Vercel project: `BLOB_READ_WRITE_TOKEN`, added when the Blob store was connected, and `CRON_SECRET`, a random value that Vercel sends with its scheduled calls.
 
+The brand search, `api/brand-foods.ts`, asks the USDA's database of US food labels. It needs a free key from https://fdc.nal.usda.gov/api-key-signup, saved as `USDA_API_KEY` on the Vercel project (and in `.env.local` to use it with `npm run dev`). Without the key, the app still searches its own food database and Open Food Facts.
+
+## The food database
+
+`src/foods/data/` holds about 13,000 USDA foods and 26,000 items from 95 restaurant chains, made by a script from free public data. It is stored in git, so you only need this to update it. Put these in one folder:
+
+- `srLegacy.json` and `survey.json`: the "SR Legacy" and "FNDDS" JSON downloads from https://fdc.nal.usda.gov/download-datasets, unzipped and renamed.
+- `menustat2018.json`: https://data.cityofnewyork.us/resource/qgc5-ecnb.json?year=2018&$limit=40000
+
+```bash
+npx tsx scripts/foods/buildFoodDatabase.ts path/to/that/folder
+```
+
 ## Install on a phone
 
 The app is a Progressive Web App, set up in `vite.config.ts`: open the hosted link and choose Add to Home Screen. Installing needs the `https` link, so it cannot be tried from the laptop's network address. The icons are in `public/icons/`.
@@ -92,6 +105,8 @@ Sign-in and each student's saved data use Supabase with Google sign-in. `supabas
 - `src/install/` shows how to install the app and opens the browser's install window.
 - `src/menuDisplay.ts` holds small display decisions, such as which meal to show first.
 - `src/plan/` builds and shows the suggested plate for a meal (`plateBuilder.ts`, `SuggestedPlate.tsx`) and applies the red meat limit (`redMeat.ts`).
+- `src/foods/` finds any food: the database inside the app (`foodDatabase.ts`), brand labels online (`brandFoods.ts`), Chipotle meals by ingredient (`chipotle.ts`), and the AI estimate (`askEstimate.ts`).
+- `src/tracker/` is the Today tab: what was eaten (`foodLog.ts`), its nutrients (`nutrients.ts`, and vitamins and minerals in `moreNutrients.ts`), and the week.
 - `src/likes/` logs meals, asks for ratings, and learns what the student likes (`learning.ts`, `likesStorage.ts`, `RatingPrompt.tsx`).
 
 ## License

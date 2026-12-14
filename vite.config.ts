@@ -4,7 +4,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 /**
- * On the laptop, answers /api/clark and /api/estimate-food with the same code Vercel runs,
+ * On the laptop, answers /api/clark, /api/estimate-food, and /api/brand-foods with the same code Vercel runs,
  * so Clark and "Describe it" work with `npm run dev`. The keys come from .env.local and stay in this server, not the browser.
  */
 function clarkOnLaptop(): Plugin {
@@ -14,12 +14,14 @@ function clarkOnLaptop(): Plugin {
     configureServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
       const keys = { groq: env.GROQ_API_KEY?.trim(), gemini: env.GEMINI_API_KEY?.trim() }
+      const usdaKey = env.USDA_API_KEY?.trim()
       // Each address runs its server function's module and export, as Vercel would.
-      const routes: [string, string, string][] = [
-        ['/api/clark', '/src/clark/clarkServer.ts', 'answerClark'],
-        ['/api/estimate-food', '/src/tracker/foodEstimateServer.ts', 'answerEstimate'],
+      const routes: [string, string, string, unknown][] = [
+        ['/api/clark', '/src/clark/clarkServer.ts', 'answerClark', keys],
+        ['/api/estimate-food', '/src/tracker/foodEstimateServer.ts', 'answerEstimate', keys],
+        ['/api/brand-foods', '/src/foods/brandFoodsServer.ts', 'answerBrandSearch', usdaKey],
       ]
-      for (const [path, modulePath, exportName] of routes) {
+      for (const [path, modulePath, exportName, secrets] of routes) {
         server.middlewares.use(path, (request, response) => {
           const chunks: Buffer[] = []
           request.on('data', (chunk: Buffer) => chunks.push(chunk))
@@ -31,7 +33,7 @@ function clarkOnLaptop(): Plugin {
             } catch {
               // The server function turns an unreadable body into a 400 answer.
             }
-            const reply = await module[exportName](body, keys)
+            const reply = await module[exportName](body, secrets)
             response.statusCode = reply.status
             response.setHeader('content-type', 'application/json')
             response.end(JSON.stringify(reply.body))
@@ -78,6 +80,12 @@ export default defineConfig({
         // hosted menu store named in src/MenuScreen.tsx.
         runtimeCaching: [
           {
+            // The food database. Its address changes whenever its contents do.
+            urlPattern: /\/assets\/\w+Foods-[\w-]+\.json$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'foods', expiration: { maxEntries: 4 } },
+          },
+          {
             urlPattern: /^https:\/\/zqpejy4xfs0kjpky\.public\.blob\.vercel-storage\.com\/.*\.json$/,
             handler: 'NetworkFirst',
             options: {
@@ -91,5 +99,9 @@ export default defineConfig({
     }),
   ],
   // Tests never reach the real accounts service, even with its settings on this computer.
-  test: { env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' } },
+  test: {
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
+    // Screen tests that walk through many taps need longer when every test runs at once.
+    testTimeout: 15_000,
+  },
 })

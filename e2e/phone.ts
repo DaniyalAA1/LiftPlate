@@ -72,6 +72,10 @@ export async function openOnPhone(page: Page, options: PhoneOptions) {
   await page.route('**/api/estimate-food', (route) =>
     route.fulfill({ json: { estimate: BURRITO_ESTIMATE } }),
   )
+  // As if the USDA key were not set up, so the other sources must be enough.
+  await page.route('**/api/brand-foods', (route) =>
+    route.fulfill({ status: 503, json: { error: 'not set up' } }),
+  )
   await page.route('https://*.openfoodfacts.org/**', (route) =>
     route.fulfill({ json: { hits: [YOGURT_HIT] } }),
   )
