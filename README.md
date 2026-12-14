@@ -93,3 +93,7 @@ Sign-in and each student's saved data use Supabase with Google sign-in. `supabas
 - `src/menuDisplay.ts` holds small display decisions, such as which meal to show first.
 - `src/plan/` builds and shows the suggested plate for a meal (`plateBuilder.ts`, `SuggestedPlate.tsx`) and applies the red meat limit (`redMeat.ts`).
 - `src/likes/` logs meals, asks for ratings, and learns what the student likes (`learning.ts`, `likesStorage.ts`, `RatingPrompt.tsx`).
+
+## License
+
+[MIT](LICENSE): you may use, change, and share this code as long as you keep the copyright notice.
