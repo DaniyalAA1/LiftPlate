@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useLikes } from '../likes/likesContext.ts'
 import type { Profile } from '../profile/profileTypes.ts'
 import { calculateTargets } from '../profile/targets.ts'
 import { formatAmount, leftText, nutrientRows } from './nutrients.ts'
 import { FoodRow } from './DaySplit.tsx'
+import { FillMeal } from './FillMissing.tsx'
 import { MoreNutrientList } from './FoodLabel.tsx'
 import { useFoodLog } from './foodLogContext.ts'
 import { useWorkoutLog } from './workoutLogContext.ts'
@@ -119,17 +120,24 @@ function DayRow({ day }: { day: DayReport }) {
         </summary>
         <ul className="eaten-list">
           {day.meals.map((meal) => (
-            <li key={meal.id}>
-              <span className="eaten-name">
-                <strong>{meal.mealName}</strong>
-                <span className="split-dishes">
-                  {meal.dishes.map((dish) => dish.name).join(', ')}
+            <Fragment key={meal.id}>
+              <li>
+                <span className="eaten-name">
+                  <strong>{meal.mealName}</strong>
+                  <span className="split-dishes">
+                    {meal.dishes.map((dish) => dish.name).join(', ')}
+                  </span>
                 </span>
-              </span>
-              <span className="eaten-calories">
-                {meal.calories === undefined ? '—' : `${formatNumber(meal.calories)} cal`}
-              </span>
-            </li>
+                <span className="eaten-calories">
+                  {meal.calories === undefined ? '—' : `${formatNumber(meal.calories)} cal`}
+                </span>
+              </li>
+              {meal.nutrients === undefined && (
+                <li className="fill-missing-row">
+                  <FillMeal meal={meal} />
+                </li>
+              )}
+            </Fragment>
           ))}
           {day.foods.map((food) => (
             <FoodRow key={food.id} food={food} />

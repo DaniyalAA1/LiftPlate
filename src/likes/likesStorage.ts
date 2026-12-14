@@ -145,6 +145,28 @@ export function logMeal(likes: LikesData, meal: NewLoggedMeal, now: Date): Likes
   return { ...likes, meals: [...others, logged] }
 }
 
+/**
+ * Changes what a logged meal was, such as after editing it. It stays the same meal, eaten
+ * at the same time, so it is never counted twice or asked about again once rated.
+ */
+export function changeMeal(likes: LikesData, mealId: string, changed: NewLoggedMeal): LikesData {
+  const stations = new Set(changed.dishes.map((dish) => dish.stationName))
+  return {
+    ...likes,
+    meals: likes.meals.map((meal) => {
+      if (meal.id !== mealId) return meal
+      const longLines = meal.longLines?.filter((station) => stations.has(station)) ?? []
+      return {
+        ...changed,
+        id: meal.id,
+        loggedAt: meal.loggedAt,
+        status: meal.status,
+        ...(longLines.length > 0 ? { longLines } : {}),
+      }
+    }),
+  }
+}
+
 /** Marks or unmarks a station's line as long for a logged meal. */
 export function markLongLine(
   likes: LikesData,

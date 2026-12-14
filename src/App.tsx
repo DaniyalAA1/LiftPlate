@@ -18,6 +18,7 @@ import {
   rateMeal,
   saveLikes,
   skipMeal,
+  changeMeal,
   unlogMeal,
   markLongLine,
   type LikesData,
@@ -29,7 +30,14 @@ import { clearProfile, loadProfile, saveProfile } from './profile/profileStorage
 import type { Profile } from './profile/profileTypes.ts'
 import { ProfileScreen } from './profile/ProfileScreen.tsx'
 import { TabBar, type ScreenId } from './TabBar.tsx'
-import { addFood, loadFoodLog, removeFood, saveFoodLog, type FoodEntry } from './tracker/foodLog.ts'
+import {
+  addFood,
+  changeFood,
+  loadFoodLog,
+  removeFood,
+  saveFoodLog,
+  type FoodEntry,
+} from './tracker/foodLog.ts'
 import { FoodLogContext, type FoodLogState } from './tracker/foodLogContext.ts'
 import { fillMealNutrients } from './tracker/nutrients.ts'
 import { TodayScreen } from './tracker/TodayScreen.tsx'
@@ -146,6 +154,7 @@ function App() {
       moment: { openedAt, checkedAt, rateNowIds },
       actions: {
         logMeal: (meal) => change((current) => logMeal(current, meal, new Date())),
+        changeMeal: (mealId, meal) => change((current) => changeMeal(current, mealId, meal)),
         unlogMeal: (mealId) => change((current) => unlogMeal(current, mealId)),
         markLongLine: (mealId, stationName, long) =>
           change((current) => markLongLine(current, mealId, stationName, long)),
@@ -173,6 +182,7 @@ function App() {
         change(updated)
         return updated[updated.length - 1]
       },
+      change: (id, food) => change(changeFood(foodEntries, id, food)),
       remove: (id) => change(removeFood(foodEntries, id)),
     }
   }, [foodEntries])

@@ -8,6 +8,8 @@ export type FoodLogState = {
   entries: FoodEntry[]
   /** Adds a food and returns the saved entry, so it can be undone. */
   add: (food: NewFood) => FoodEntry
+  /** Changes a saved food's name or numbers. */
+  change: (id: string, food: NewFood) => void
   remove: (id: string) => void
 }
 

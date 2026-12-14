@@ -149,6 +149,11 @@ export function picksFromLogged(
   return { picks, foods, missing }
 }
 
+/** A meal typed in as only a name and calories, whose other numbers are still to be found. */
+export function typedWithoutNutrition(meal: LoggedMeal): NewFood | null {
+  return meal.nutrients === undefined ? oldOutsideFood(meal) : null
+}
+
 /**
  * A meal logged as only a name and its numbers, before foods were saved with the dish, as a
  * food that can be edited. Null for any other meal.

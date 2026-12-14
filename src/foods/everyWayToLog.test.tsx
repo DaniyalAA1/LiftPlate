@@ -342,3 +342,99 @@ describe('every way to log a meal on the Menu saves every number', () => {
     expectVitamins(savedMeal())
   })
 })
+
+// Daniyal, 2026-12-13: a dinner typed in before that day's fix kept "Only calories were saved
+// for this meal", with no way to add the rest.
+describe('what was saved with only its calories can be filled in', () => {
+  const typedDinner = {
+    id: 'typed-dinner',
+    date: '2026-10-19',
+    mealName: 'Dinner',
+    loggedAt: '2026-10-19T22:30:00.000Z',
+    dishes: [{ name: 'Chicken burrito', stationName: 'Not from the menu', meat: null }],
+    calories: 900,
+    // Already rated, so saving must change this meal and not add a second dinner.
+    status: 'rated',
+  }
+
+  async function openTypedDinner(button = 'Today') {
+    localStorage.setItem('likes-v1', JSON.stringify({ meals: [typedDinner], ratings: [] }))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+    if (button !== 'Today') fireEvent.click(screen.getByRole('button', { name: button }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add the rest of this dinner’s nutrition' }))
+    return screen.getByRole('region', { name: 'Fill in your dinner' })
+  }
+
+  const meals = () =>
+    (JSON.parse(localStorage.getItem('likes-v1')!) as { meals: LoggedMeal[] }).meals
+
+  it.each(['Today', 'This week'])('a dinner, from the dishes on the menu, on %s', async (tab) => {
+    const fill = await openTypedDinner(tab)
+    fireEvent.click(within(fill).getByRole('button', { name: 'Ikenberry' }))
+    const search = await within(fill).findByLabelText('Find a dish at Ikenberry')
+    // The old calories are replaced by the dishes, not added to them.
+    expect(within(fill).queryByRole('region', { name: 'Your plate' })).toBeNull()
+    fireEvent.change(search, { target: { value: 'chicken' } })
+    const dish = within(fill).getByRole('button', { name: /^\+ Grilled Chicken Breast/ })
+    fireEvent.click(dish)
+    fireEvent.click(dish)
+    fireEvent.click(within(fill).getByRole('button', { name: 'Save my dinner' }))
+
+    expect(meals()).toHaveLength(1)
+    expect(meals()[0]).toMatchObject({
+      id: 'typed-dinner',
+      status: 'rated',
+      loggedAt: typedDinner.loggedAt,
+      calories: 260,
+      nutrients: { proteinGrams: 40, sodiumMilligrams: 400 },
+    })
+    expect(meals()[0].more?.calciumMilligrams).toBe(200)
+    expect(screen.queryByText('Only calories were saved for this meal.')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Fill in your dinner' })).toBeNull()
+  })
+
+  it('a dinner, estimated from what was typed, and marked as an estimate', async () => {
+    const fill = await openTypedDinner()
+    fireEvent.click(within(fill).getByRole('button', { name: /just estimate it/ }))
+    const form = within(fill).getByLabelText('What was it?').closest('form')!
+    fireEvent.submit(form)
+    await within(fill).findByText(/Blanks filled in from/)
+    fireEvent.submit(form)
+    expect(meals()).toHaveLength(1)
+    expect(meals()[0].calories).toBe(900)
+    for (const key of NUTRIENT_KEYS) expect(meals()[0].nutrients?.[key], key).toBeGreaterThan(0)
+    expectVitamins(meals()[0])
+    expect(screen.getByText(/· eaten · estimate/)).toBeTruthy()
+  })
+
+  it('a snack, keeping its place in the day', async () => {
+    localStorage.setItem(
+      'food-log-v1',
+      JSON.stringify([
+        {
+          id: 'old-snack',
+          date: '2026-10-19',
+          name: 'Banana, raw',
+          calories: 105,
+          proteinGrams: null,
+          carbGrams: null,
+          fatGrams: null,
+          loggedAt: '2026-10-19T20:00:00.000Z',
+        },
+      ]),
+    )
+    await openToday()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add the rest of the nutrition for Banana, raw' }),
+    )
+    const fill = screen.getByRole('region', { name: 'Fill in Banana, raw' })
+    const form = within(fill).getByLabelText('What was it?').closest('form')!
+    fireEvent.submit(form)
+    await within(fill).findByText(/Blanks filled in/)
+    fireEvent.submit(form)
+    expect(savedFoods()).toHaveLength(1)
+    expect(savedFoods()[0]).toMatchObject({ id: 'old-snack', calories: 105 })
+    expectEverything(savedFoods()[0])
+  })
+})

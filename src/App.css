@@ -697,6 +697,7 @@ button:active:not(:disabled) {
   color: var(--error);
 }
 
+.profile-form input[type='text'],
 .profile-form input[type='number'],
 .profile-form input[type='date'],
 .profile-form select,
@@ -1157,6 +1158,19 @@ button:disabled {
   display: block;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+/* A meal or food saved with only calories: the way to add the rest, under its row. */
+.eaten-list .fill-missing-row {
+  display: block;
+}
+
+.fill-missing-open {
+  width: 100%;
+}
+
+.fill-missing > * + * {
+  margin-top: 10px;
 }
 
 /* Today: every nutrient eaten so far against the day's target. */

@@ -5,7 +5,7 @@ import type { Meal, Station } from '../menuTypes.ts'
 import type { Restrictions } from '../profile/restrictions.ts'
 import { restrictionProblems } from '../profile/restrictions.ts'
 import { FoodFinder } from '../foods/FoodFinder.tsx'
-import { EMPTY_FOOD_FORM, type NewFood } from '../tracker/foodLog.ts'
+import { EMPTY_FOOD_FORM, foodFormValues, type NewFood } from '../tracker/foodLog.ts'
 import { FoodNumbersForm } from '../tracker/FoodForm.tsx'
 import { FullLabel } from '../tracker/FoodLabel.tsx'
 import { nutrientLine } from '../tracker/nutrients.ts'
@@ -19,6 +19,7 @@ import {
   picksFromLogged,
   searchDishes,
   SERVING_STEP,
+  typedWithoutNutrition,
   type OwnPick,
 } from './ownPlate.ts'
 
@@ -52,8 +53,10 @@ export function OwnPlate({
   const likes = useLikes()
   const allDishes = menuDishes(meal, selfServeBars)
   // Editing starts from the logged plate; the parent remounts this with a new key per edit.
+  // A meal typed in as only calories starts empty: its dishes are what is being looked for.
+  const toFind = editing && typedWithoutNutrition(editing)
   const [starting] = useState(() => {
-    if (!editing) return { picks: [], foods: [], missing: [] }
+    if (!editing || toFind) return { picks: [], foods: [], missing: [] }
     const food = oldOutsideFood(editing)
     return food
       ? { picks: [], foods: [food], missing: [] }
@@ -75,12 +78,14 @@ export function OwnPlate({
   }, [editing])
 
   function logPlate() {
-    likes.actions.logMeal({
+    const plateEaten = {
       date: menuDate,
       mealName: meal.name,
       ...nutrition,
       dishes: loggedDishes(picks, foods),
-    })
+    }
+    if (editing) likes.actions.changeMeal(editing.id, plateEaten)
+    else likes.actions.logMeal(plateEaten)
     setPicks([])
     setFoods([])
     setQuery('')
@@ -109,8 +114,9 @@ export function OwnPlate({
       {editing && (
         <div className="own-plate-editing">
           <p className="hint">
-            Change servings with − and +, take a dish off by going below a half serving, or find
-            more dishes below. Saving replaces what was logged.
+            {toFind
+              ? `You typed “${toFind.name}”, ${formatNumber(toFind.calories)} calories. Find each dish you had below, and set its servings. Saving replaces those calories with the total from the labels.`
+              : 'Change servings with − and +, take a dish off by going below a half serving, or find more dishes below. Saving replaces what was logged.'}
           </p>
           {missing.length > 0 && (
             <p className="hint">
@@ -243,7 +249,7 @@ export function OwnPlate({
           <summary>Know the numbers? Enter them</summary>
           <FoodNumbersForm
             key={foods.length}
-            initial={EMPTY_FOOD_FORM}
+            initial={toFind && foods.length === 0 ? foodFormValues(toFind) : EMPTY_FOOD_FORM}
             date={menuDate}
             submitLabel={`Add to my ${mealWord}`}
             onSubmit={addFood}

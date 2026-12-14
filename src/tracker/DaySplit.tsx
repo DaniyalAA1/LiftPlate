@@ -1,5 +1,7 @@
+import { Fragment } from 'react'
 import type { LoggedMeal } from '../likes/likesStorage.ts'
 import type { DayPlan } from './dayPlan.ts'
+import { FillFood, FillMeal } from './FillMissing.tsx'
 import type { FoodEntry } from './foodLog.ts'
 import { FoodLabel, FullLabel } from './FoodLabel.tsx'
 import { nutrientLine, NUTRIENT_KEYS } from './nutrients.ts'
@@ -29,40 +31,50 @@ export function DaySplit({
       <h3>How your day splits</h3>
       <ul className="eaten-list">
         {plan.meals.map((meal) => (
-          <li key={meal.mealName} className={`split-${meal.status}`}>
-            <span className="eaten-name">
-              <strong>{meal.mealName}</strong>{' '}
-              <span className="split-status">
-                {meal.status === 'eaten' ? '· eaten' : '· still to come'}
+          <Fragment key={meal.mealName}>
+            <li className={`split-${meal.status}`}>
+              <span className="eaten-name">
+                <strong>{meal.mealName}</strong>{' '}
+                <span className="split-status">
+                  {meal.status === 'eaten' ? '· eaten' : '· still to come'}
+                  {meal.status === 'eaten' &&
+                    meal.meal.dishes.some((dish) => dish.food?.estimated) &&
+                    ' · estimate'}
+                </span>
+                {meal.status === 'eaten' && (
+                  <span className="split-dishes">{dishNames(meal.meal)}</span>
+                )}
+                <span className="split-nutrients">
+                  {meal.status === 'planned'
+                    ? `Aims for about ${nutrientLine({
+                        proteinGrams: meal.budget.proteinGrams,
+                        carbGrams: meal.budget.carbGrams,
+                        fatGrams: meal.budget.fatGrams,
+                        fiberGrams: meal.budget.fiberGrams,
+                      })}, with at most ${nutrientLine({ sodiumMilligrams: meal.budget.sodiumGoalMilligrams })}`
+                    : meal.nutrients === null
+                      ? 'Only calories were saved for this meal.'
+                      : nutrientLine(meal.nutrients)}
+                </span>
+                {meal.status === 'eaten' && meal.nutrients !== null && (
+                  <FullLabel
+                    core={meal.nutrients}
+                    info={meal.meal}
+                    name={meal.mealName.toLowerCase()}
+                  />
+                )}
               </span>
-              {meal.status === 'eaten' && (
-                <span className="split-dishes">{dishNames(meal.meal)}</span>
-              )}
-              <span className="split-nutrients">
-                {meal.status === 'planned'
-                  ? `Aims for about ${nutrientLine({
-                      proteinGrams: meal.budget.proteinGrams,
-                      carbGrams: meal.budget.carbGrams,
-                      fatGrams: meal.budget.fatGrams,
-                      fiberGrams: meal.budget.fiberGrams,
-                    })}, with at most ${nutrientLine({ sodiumMilligrams: meal.budget.sodiumGoalMilligrams })}`
-                  : meal.nutrients === null
-                    ? 'Only calories were saved for this meal.'
-                    : nutrientLine(meal.nutrients)}
+              <span className="eaten-calories">
+                {meal.status === 'planned' && 'about '}
+                {formatNumber(meal.calories)} cal
               </span>
-              {meal.status === 'eaten' && meal.nutrients !== null && (
-                <FullLabel
-                  core={meal.nutrients}
-                  info={meal.meal}
-                  name={meal.mealName.toLowerCase()}
-                />
-              )}
-            </span>
-            <span className="eaten-calories">
-              {meal.status === 'planned' && 'about '}
-              {formatNumber(meal.calories)} cal
-            </span>
-          </li>
+            </li>
+            {meal.status === 'eaten' && meal.nutrients === null && (
+              <li className="fill-missing-row">
+                <FillMeal meal={meal.meal} />
+              </li>
+            )}
+          </Fragment>
         ))}
         <li className="split-snacks-heading">
           <span className="eaten-name">
@@ -102,30 +114,36 @@ export function DaySplit({
 }
 
 export function FoodRow({ food, onRemove }: { food: FoodEntry; onRemove?: (id: string) => void }) {
+  const caloriesOnly = !NUTRIENT_KEYS.some((key) => food[key] !== null && food[key] !== undefined)
   return (
-    <li className="split-food">
-      <span className="eaten-name">
-        {food.name}
-        {food.usualSnack && <span className="usual-label"> · usual snack</span>}
-        {food.estimated && <span className="usual-label"> · estimate</span>}
-        <span className="split-nutrients">
-          {NUTRIENT_KEYS.some((key) => food[key] !== null && food[key] !== undefined)
-            ? nutrientLine(food)
-            : 'Calories only'}
+    <>
+      <li className="split-food">
+        <span className="eaten-name">
+          {food.name}
+          {food.usualSnack && <span className="usual-label"> · usual snack</span>}
+          {food.estimated && <span className="usual-label"> · estimate</span>}
+          <span className="split-nutrients">
+            {caloriesOnly ? 'Calories only' : nutrientLine(food)}
+          </span>
+          {!caloriesOnly && <FoodLabel food={food} />}
         </span>
-        <FoodLabel food={food} />
-      </span>
-      <span className="eaten-calories">{formatNumber(food.calories)} cal</span>
-      {onRemove && (
-        <button
-          type="button"
-          className="small-button"
-          aria-label={`Remove ${food.name}`}
-          onClick={() => onRemove(food.id)}
-        >
-          Remove
-        </button>
+        <span className="eaten-calories">{formatNumber(food.calories)} cal</span>
+        {onRemove && (
+          <button
+            type="button"
+            className="small-button"
+            aria-label={`Remove ${food.name}`}
+            onClick={() => onRemove(food.id)}
+          >
+            Remove
+          </button>
+        )}
+      </li>
+      {caloriesOnly && food.calories > 0 && (
+        <li className="fill-missing-row">
+          <FillFood food={food} />
+        </li>
       )}
-    </li>
+    </>
   )
 }

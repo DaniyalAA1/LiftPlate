@@ -93,3 +93,38 @@ test('a suggested plate logs with one tap, and every tab fits the screen', async
   await openTab(page, 'Today')
   await expect(page.getByText('· eaten')).toBeVisible()
 })
+
+test('a dinner saved with only calories gets its dishes and nutrition', async ({ page }) => {
+  const phone = await openOnPhone(page, {
+    at: MONDAY_DINNER,
+    saved: {
+      'likes-v1': {
+        meals: [
+          {
+            id: 'typed',
+            date: '2026-12-14',
+            mealName: 'Dinner',
+            loggedAt: '2026-12-14T22:50:00.000Z',
+            dishes: [{ name: 'Chicken and rice', stationName: 'Not from the menu', meat: null }],
+            calories: 700,
+            status: 'waiting',
+          },
+        ],
+        ratings: [],
+      },
+    },
+  })
+  await openTab(page, 'Today')
+  await page.getByRole('button', { name: 'Add the rest of this dinner’s nutrition' }).click()
+  const fill = page.getByRole('region', { name: 'Fill in your dinner' })
+  await phone.expectHealthy()
+  await fill.getByRole('button', { name: 'ISR' }).click()
+  await fill.getByLabel('Find a dish at ISR').fill('chicken')
+  await fill.getByRole('list', { name: 'Matching dishes' }).getByRole('button').first().click()
+  await phone.expectHealthy()
+  await fill.getByRole('button', { name: 'Save my dinner' }).click()
+  await expect(page.getByText('Only calories were saved for this meal.')).toBeHidden()
+  const protein = page.getByRole('progressbar', { name: 'Protein eaten today' })
+  expect(Number(await protein.getAttribute('aria-valuenow'))).toBeGreaterThan(5)
+  await phone.expectHealthy()
+})

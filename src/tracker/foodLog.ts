@@ -122,6 +122,21 @@ export function addFood(entries: FoodEntry[], food: NewFood, now: Date): FoodEnt
   return [...entries, entry]
 }
 
+/** Changes a food's name or numbers, keeping when it was eaten and whether it was planned. */
+export function changeFood(entries: FoodEntry[], id: string, food: NewFood): FoodEntry[] {
+  return entries.map((entry) =>
+    entry.id === id
+      ? {
+          ...food,
+          id: entry.id,
+          date: entry.date,
+          loggedAt: entry.loggedAt,
+          ...(entry.usualSnack ? { usualSnack: true } : {}),
+        }
+      : entry,
+  )
+}
+
 export function removeFood(entries: FoodEntry[], id: string): FoodEntry[] {
   return entries.filter((entry) => entry.id !== id)
 }

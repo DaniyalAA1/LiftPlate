@@ -7,6 +7,8 @@ import type { LikesData, NewLoggedMeal, RatingMoment } from './likesStorage.ts'
 
 export type LikesActions = {
   logMeal: (meal: NewLoggedMeal) => void
+  /** Changes what an already logged meal was. */
+  changeMeal: (mealId: string, meal: NewLoggedMeal) => void
   unlogMeal: (mealId: string) => void
   /** Records whether a station's line was long for a logged meal. */
   markLongLine: (mealId: string, stationName: string, long: boolean) => void
