@@ -4,6 +4,8 @@ import { addDays } from '../tracker/weekReport.ts'
 import {
   checkWeight,
   currentTrendKg,
+  describeWeighIn,
+  formatTime,
   formatWeeklyChange,
   formatWeight,
   logWeight,
@@ -102,6 +104,50 @@ describe('the trend', () => {
     ])
     expect(daily[1].trendKg).toBeCloseTo(80.1, 5)
     expect(weekLater[1].trendKg).toBeGreaterThan(80.5)
+  })
+})
+
+describe('time and conditions', () => {
+  it('keeps a weigh-in’s time and whether it was on an empty stomach, dropping damaged ones', () => {
+    const log = logWeight([], '2026-12-17', 80, { time: '07:42', emptyStomach: true })
+    expect(log).toEqual([{ date: '2026-12-17', kg: 80, time: '07:42', emptyStomach: true }])
+    expect(
+      readWeightLog([{ date: '2026-12-17', kg: 80, time: '7 am', emptyStomach: 'yes' }]),
+    ).toEqual([{ date: '2026-12-17', kg: 80 }])
+  })
+
+  it('reads times the way a phone shows them', () => {
+    expect(formatTime('07:42')).toBe('7:42 am')
+    expect(formatTime('00:05')).toBe('12:05 am')
+    expect(formatTime('12:30')).toBe('12:30 pm')
+    expect(formatTime('19:00')).toBe('7:00 pm')
+    expect(describeWeighIn({ date: '2026-12-17', kg: 80, time: '07:42', emptyStomach: true })).toBe(
+      '7:42 am, empty stomach',
+    )
+    expect(describeWeighIn({ date: '2026-12-17', kg: 80, emptyStomach: false })).toBe(
+      'after eating or drinking',
+    )
+    expect(describeWeighIn({ date: '2026-12-17', kg: 80 })).toBeNull()
+  })
+
+  it('leaves a weigh-in after eating out of the trend and the weekly change', () => {
+    const log = [
+      { date: '2026-12-14', kg: 80, emptyStomach: true },
+      { date: '2026-12-15', kg: 83, emptyStomach: false },
+    ]
+    const trend = weightTrend(log)
+    expect(trend[1]).toMatchObject({ counted: false, trendKg: 80 })
+    expect(currentTrendKg(log)).toBe(80)
+    expect(currentTrendKg([{ date: '2026-12-15', kg: 83, emptyStomach: false }])).toBeNull()
+
+    const steady = steadyLog(80, 0, 28)
+    const withMeals = steady.map((entry, index) =>
+      index % 3 === 0 ? { ...entry, kg: entry.kg + 2, emptyStomach: false } : entry,
+    )
+    expect(known(withMeals).kgPerWeek).toBeCloseTo(
+      known(steady.filter((_, index) => index % 3 !== 0)).kgPerWeek,
+      5,
+    )
   })
 })
 

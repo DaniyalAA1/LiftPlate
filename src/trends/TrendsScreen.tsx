@@ -21,6 +21,8 @@ import {
   weeklyChange,
   weightRangeText,
   weightTrend,
+  describeWeighIn,
+  type WeighInDetails,
   type WeightEntry,
 } from './weightLog.ts'
 
@@ -38,12 +40,18 @@ const SETTLED_SPAN_DAYS = 21
 
 const formatNumber = (amount: number) => Math.round(amount).toLocaleString('en-US')
 
+/** The time on this device as 24-hour HH:MM, which a time box takes. */
+function timeNow(): string {
+  const now = new Date()
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
 type TrendsScreenProps = {
   profile: Profile | null
   today: string
   units: Units
   weights: WeightEntry[]
-  onLogWeight: (date: string, kg: number) => void
+  onLogWeight: (date: string, kg: number, details: WeighInDetails) => void
   onRemoveWeight: (date: string) => void
   onChangeUnits: (units: Units) => void
   /** Saves a maintenance worked out from weight and food; false if the browser refused. */
@@ -177,7 +185,7 @@ type WeighInFormProps = {
   today: string
   units: Units
   weights: WeightEntry[]
-  onLog: (date: string, kg: number) => void
+  onLog: (date: string, kg: number, details: WeighInDetails) => void
   onChangeUnits: (units: Units) => void
   profileFollows: boolean
 }
@@ -191,6 +199,8 @@ function WeighInForm({
   profileFollows,
 }: WeighInFormProps) {
   const [date, setDate] = useState(today)
+  const [time, setTime] = useState(timeNow)
+  const [emptyStomach, setEmptyStomach] = useState(false)
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<WeightEntry | null>(null)
@@ -212,8 +222,10 @@ function WeighInForm({
     }
     setError(null)
     setTyped('')
-    onLog(date, kg)
-    setSaved({ date, kg })
+    setEmptyStomach(false)
+    const details: WeighInDetails = { ...(time === '' ? {} : { time }), emptyStomach }
+    onLog(date, kg, details)
+    setSaved({ date, kg, ...details })
   }
 
   const trendKg = currentTrendKg(weights)
@@ -251,19 +263,32 @@ function WeighInForm({
             />
           </label>
           <label className="field">
-            <span className="field-label">Day</span>
-            <input
-              type="date"
-              value={date}
-              max={today}
-              onChange={(event) => setDate(event.target.value)}
-            />
+            <span className="field-label">Time</span>
+            <input type="time" value={time} onChange={(event) => setTime(event.target.value)} />
           </label>
         </div>
+        <label className="field">
+          <span className="field-label">Day</span>
+          <input
+            type="date"
+            value={date}
+            max={today}
+            onChange={(event) => setDate(event.target.value)}
+          />
+        </label>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={emptyStomach}
+            onChange={(event) => setEmptyStomach(event.target.checked)}
+          />
+          Before eating or drinking, after the bathroom
+        </label>
         <span className="field-hint">
-          Weigh in the morning, after the bathroom and before eating, so days compare fairly.
+          Weighing in the morning that way lets days compare fairly. Without the tick, the weigh-in
+          shows on the graph but stays out of your trend, since food and water can add a few pounds.
           {existing
-            ? ` ${formatDay(date)} already has ${formatWeight(existing.kg, units)}; saving replaces it.`
+            ? ` ${formatDay(date)} already has ${formatWeight(existing.kg, units)}${describeWeighIn(existing) ? ` (${describeWeighIn(existing)})` : ''}; saving replaces it.`
             : ''}
         </span>
         {error && (
@@ -273,12 +298,15 @@ function WeighInForm({
         )}
         <button type="submit">Save weight</button>
       </form>
-      {saved && trendKg !== null && (
+      {saved && (
         <p className="logged-note" role="status">
           Saved {formatWeight(saved.kg, units)} for{' '}
-          {saved.date === today ? 'today' : formatDay(saved.date)}. Your trend weight is{' '}
-          {formatWeight(trendKg, units)}
-          {profileFollows ? ', and your profile now uses it for your targets.' : '.'}
+          {saved.date === today ? 'today' : formatDay(saved.date)}
+          {describeWeighIn(saved) ? `, ${describeWeighIn(saved)}` : ''}.{' '}
+          {saved.emptyStomach === false ? 'It shows on the graph but stays out of your trend.' : ''}
+          {trendKg !== null &&
+            saved.emptyStomach !== false &&
+            `Your trend weight is ${formatWeight(trendKg, units)}${profileFollows ? ', and your profile now uses it for your targets.' : '.'}`}
         </p>
       )}
       {!saved && trendKg !== null && (

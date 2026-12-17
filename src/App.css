@@ -711,6 +711,7 @@ button:active:not(:disabled) {
 .profile-form input[type='text'],
 .profile-form input[type='number'],
 .profile-form input[type='date'],
+.profile-form input[type='time'],
 .profile-form select,
 .profile-form textarea {
   width: 100%;
@@ -4215,4 +4216,26 @@ h2 .workout-name-button {
 /* Two boxes, not the usual three: the date needs room for "12/17/2026". */
 .weigh-in-form .macro-row {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+
+/* A weigh-in after eating or drinking: dashed, since the trend leaves it out. */
+.trend-dot.is-after-eating {
+  stroke-dasharray: 2 2;
+}
+
+.trend-key-dot.is-after-eating {
+  margin-left: 8px;
+  border-style: dashed;
+}
+
+.weigh-in-details {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* The hint sits on its own line, above the Save button. */
+.weigh-in-form .field-hint {
+  display: block;
+  margin-bottom: 12px;
 }

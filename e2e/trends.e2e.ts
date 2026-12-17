@@ -21,9 +21,13 @@ test('logs a weight in pounds and shows the trend and the verdict on the Trends 
   })
   await openTab(page, 'Trends')
   await page.getByLabel('Weight (lb)').fill('181.4')
+  await expect(page.getByLabel('Time', { exact: true })).toHaveValue('08:00')
+  await page.getByLabel('Before eating or drinking, after the bathroom').check()
   await page.getByRole('button', { name: 'Save weight' }).click()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Saved 181.4 lb for today' }),
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Saved 181.4 lb for today, 8:00 am, empty stomach.' }),
   ).toBeVisible()
 
   const verdict = page.getByRole('region', { name: 'Is your eating on track?' })

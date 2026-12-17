@@ -8,7 +8,20 @@ import { calculateTargets, goalDirection, SLOW_PACE_KG_PER_WEEK } from '../profi
 import { addDays, CALORIES_PER_KG, DAYS_PER_WEEK } from '../tracker/weekReport.ts'
 
 /** One weigh-in a day: logging a day again replaces it. Kept in kilograms. */
-export type WeightEntry = { date: string; kg: number }
+export type WeightEntry = {
+  date: string
+  kg: number
+  /** When the student weighed, as 24-hour HH:MM; missing on weigh-ins saved before it was asked. */
+  time?: string
+  /**
+   * True when weighed before eating or drinking and after the bathroom, the conditions that
+   * make days comparable; missing on weigh-ins saved before it was asked.
+   */
+  emptyStomach?: boolean
+}
+
+/** What a weigh-in records besides its day and weight. */
+export type WeighInDetails = Pick<WeightEntry, 'time' | 'emptyStomach'>
 
 export const WEIGHT_LOG_STORAGE_KEY = 'weight-log-v1'
 
@@ -37,6 +50,8 @@ export function isValidWeightKg(kg: number): boolean {
   return Number.isFinite(kg) && kg >= MIN_WEIGHT_KG && kg <= MAX_WEIGHT_KG
 }
 
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
 function isValidEntry(value: unknown): value is WeightEntry {
   const entry = value as WeightEntry
   return (
@@ -47,6 +62,26 @@ function isValidEntry(value: unknown): value is WeightEntry {
   )
 }
 
+/** Only the parts of a stored weigh-in that make sense; a damaged time or answer is dropped. */
+function cleanEntry(entry: WeightEntry): WeightEntry {
+  return {
+    date: entry.date,
+    kg: entry.kg,
+    ...(typeof entry.time === 'string' && TIME_PATTERN.test(entry.time)
+      ? { time: entry.time }
+      : {}),
+    ...(typeof entry.emptyStomach === 'boolean' ? { emptyStomach: entry.emptyStomach } : {}),
+  }
+}
+
+/**
+ * Whether a weigh-in counts toward the trend. One after eating or drinking can read a few
+ * pounds heavy, so only those known to be after a meal are left out.
+ */
+export function countsTowardTrend(entry: WeightEntry): boolean {
+  return entry.emptyStomach !== false
+}
+
 function byDate(entries: WeightEntry[]): WeightEntry[] {
   return [...entries].sort((a, b) => a.date.localeCompare(b.date))
 }
@@ -55,7 +90,7 @@ function byDate(entries: WeightEntry[]): WeightEntry[] {
 export function readWeightLog(stored: unknown): WeightEntry[] {
   if (!Array.isArray(stored)) return []
   const byDay = new Map<string, WeightEntry>()
-  for (const entry of stored.filter(isValidEntry)) byDay.set(entry.date, entry)
+  for (const entry of stored.filter(isValidEntry)) byDay.set(entry.date, cleanEntry(entry))
   return byDate([...byDay.values()])
 }
 
@@ -79,8 +114,16 @@ export function saveWeightLog(entries: WeightEntry[]): boolean {
 }
 
 /** The log with this day's weigh-in added, or replaced if the day had one. */
-export function logWeight(entries: WeightEntry[], date: string, kg: number): WeightEntry[] {
-  return byDate([...entries.filter((entry) => entry.date !== date), { date, kg }])
+export function logWeight(
+  entries: WeightEntry[],
+  date: string,
+  kg: number,
+  details: WeighInDetails = {},
+): WeightEntry[] {
+  return byDate([
+    ...entries.filter((entry) => entry.date !== date),
+    cleanEntry({ date, kg, ...details }),
+  ])
 }
 
 export function removeWeight(entries: WeightEntry[], date: string): WeightEntry[] {
@@ -97,25 +140,35 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000)
 }
 
-export type TrendPoint = WeightEntry & { trendKg: number }
+export type TrendPoint = WeightEntry & {
+  /** The trend at this day, or null before the first weigh-in that counts. */
+  trendKg: number | null
+  counted: boolean
+}
 
-/** Each weigh-in with the smoothed trend at that day. Missed days still count as time. */
+/**
+ * Each weigh-in with the smoothed trend at that day. Missed days still count as time. A
+ * weigh-in after eating or drinking leaves the trend where it was.
+ */
 export function weightTrend(entries: WeightEntry[]): TrendPoint[] {
   const points: TrendPoint[] = []
+  let last: { date: string; trendKg: number } | null = null
   for (const entry of byDate(entries)) {
-    const previous = points.at(-1)
-    if (!previous) {
-      points.push({ ...entry, trendKg: entry.kg })
-      continue
+    const counted = countsTowardTrend(entry)
+    if (counted) {
+      const days = last === null ? 0 : Math.max(1, daysBetween(last.date, entry.date))
+      const trendKg: number =
+        last === null
+          ? entry.kg
+          : last.trendKg + (1 - (1 - DAILY_SMOOTHING) ** days) * (entry.kg - last.trendKg)
+      last = { date: entry.date, trendKg }
     }
-    const days = Math.max(1, daysBetween(previous.date, entry.date))
-    const pull = 1 - (1 - DAILY_SMOOTHING) ** days
-    points.push({ ...entry, trendKg: previous.trendKg + pull * (entry.kg - previous.trendKg) })
+    points.push({ ...entry, trendKg: last?.trendKg ?? null, counted })
   }
   return points
 }
 
-/** The trend at the latest weigh-in, which the profile's weight follows. */
+/** The trend at the latest weigh-in that counts, which the profile's weight follows. */
 export function currentTrendKg(entries: WeightEntry[]): number | null {
   return weightTrend(entries).at(-1)?.trendKg ?? null
 }
@@ -130,7 +183,9 @@ export type WeeklyChange =
  */
 export function weeklyChange(entries: WeightEntry[], today: string): WeeklyChange {
   const from = addDays(today, -(RATE_WINDOW_DAYS - 1))
-  const recent = entries.filter((entry) => entry.date >= from && entry.date <= today)
+  const recent = entries.filter(
+    (entry) => entry.date >= from && entry.date <= today && countsTowardTrend(entry),
+  )
   const spanDays = recent.length < 2 ? 0 : daysBetween(recent[0].date, recent.at(-1)!.date)
   if (recent.length < MIN_WEIGH_INS || spanDays < MIN_SPAN_DAYS)
     return { kind: 'notEnough', weighIns: recent.length, spanDays }
@@ -247,6 +302,25 @@ export function formatWeeklyChange(kgPerWeek: number, units: Units): string {
   const rounded = Math.round(amount * 10) / 10
   const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : ''
   return `${sign}${Math.abs(rounded).toFixed(1)} ${units === 'imperial' ? 'lb' : 'kg'} a week`
+}
+
+/** "7:42 am" for a time saved as 24-hour HH:MM. */
+export function formatTime(time: string): string {
+  const [hours, minutes] = time.split(':').map(Number)
+  const suffix = hours < 12 ? 'am' : 'pm'
+  return `${hours % 12 === 0 ? 12 : hours % 12}:${String(minutes).padStart(2, '0')} ${suffix}`
+}
+
+/** How a weigh-in was taken, for lists and the graph: "7:42 am, empty stomach". */
+export function describeWeighIn(entry: WeightEntry): string | null {
+  const conditions =
+    entry.emptyStomach === true
+      ? 'empty stomach'
+      : entry.emptyStomach === false
+        ? 'after eating or drinking'
+        : null
+  const parts = [entry.time ? formatTime(entry.time) : null, conditions].filter(Boolean)
+  return parts.length === 0 ? null : parts.join(', ')
 }
 
 /** A weight typed in the student's units, in kilograms; null if it is not a number. */

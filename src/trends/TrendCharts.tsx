@@ -3,7 +3,7 @@ import { kgToPounds } from '../profile/profileForm.ts'
 import type { Units } from '../profile/profileTypes.ts'
 import { formatDay } from '../train/formatDay.ts'
 import type { CalorieDay } from './calorieHistory.ts'
-import { formatWeight, type TrendPoint } from './weightLog.ts'
+import { describeWeighIn, formatWeight, type TrendPoint } from './weightLog.ts'
 
 const WIDTH = 320
 const HEIGHT = 170
@@ -82,7 +82,10 @@ export function WeightChart({ points, from, to, units, onRemove }: WeightChartPr
   const [asList, setAsList] = useState(false)
   const selected = points.find((point) => point.date === selectedDate) ?? points.at(-1)
   const shown = (kg: number) => (units === 'imperial' ? kgToPounds(kg) : kg)
-  const values = points.flatMap((point) => [shown(point.kg), shown(point.trendKg)])
+  const values = points.flatMap((point) =>
+    point.trendKg === null ? [shown(point.kg)] : [shown(point.kg), shown(point.trendKg)],
+  )
+  const anyAfterEating = points.some((point) => !point.counted)
   // At least a couple of pounds (or a kilogram) of height, so small wiggles look small.
   const minimumSpan = units === 'imperial' ? 4 : 2
   const middle = (Math.min(...values) + Math.max(...values)) / 2
@@ -93,8 +96,12 @@ export function WeightChart({ points, from, to, units, onRemove }: WeightChartPr
   const y = (value: number) => BASE - ((BASE - TOP) * (value - low)) / (high - low)
   const { x } = dateScale(from, to)
   const xs = points.map((point) => x(point.date))
+  // The line runs through the weigh-ins that count; one after eating leaves it alone.
   const trendPath = points
-    .map((point, index) => `${index === 0 ? 'M' : 'L'}${xs[index]} ${y(shown(point.trendKg))}`)
+    .flatMap((point, index) =>
+      point.counted && point.trendKg !== null ? [`${xs[index]} ${y(shown(point.trendKg))}`] : [],
+    )
+    .map((spot, index) => `${index === 0 ? 'M' : 'L'}${spot}`)
     .join(' ')
 
   return (
@@ -103,12 +110,20 @@ export function WeightChart({ points, from, to, units, onRemove }: WeightChartPr
         <p className="progress-readout" aria-live="polite">
           <strong>{formatWeight(selected.kg, units)}</strong>
           <span>
-            trend {formatWeight(selected.trendKg, units)} · {formatDay(selected.date)}
+            {selected.trendKg !== null && `trend ${formatWeight(selected.trendKg, units)} · `}
+            {formatDay(selected.date)}
+            {describeWeighIn(selected) && `, ${describeWeighIn(selected)}`}
+            {!selected.counted && ' (not in the trend)'}
           </span>
         </p>
       )}
       <p className="trend-legend" aria-hidden="true">
         <span className="trend-key-dot" /> Weigh-in <span className="trend-key-line" /> Trend
+        {anyAfterEating && (
+          <>
+            <span className="trend-key-dot is-after-eating" /> After eating, left out
+          </>
+        )}
       </p>
       {asList ? (
         <table className="progress-table">
@@ -126,9 +141,20 @@ export function WeightChart({ points, from, to, units, onRemove }: WeightChartPr
           <tbody>
             {[...points].reverse().map((point) => (
               <tr key={point.date}>
-                <td>{formatDay(point.date)}</td>
+                <td>
+                  {formatDay(point.date)}
+                  {describeWeighIn(point) && (
+                    <span className="weigh-in-details">{describeWeighIn(point)}</span>
+                  )}
+                </td>
                 <td>{formatWeight(point.kg, units)}</td>
-                <td>{formatWeight(point.trendKg, units)}</td>
+                <td>
+                  {!point.counted
+                    ? 'Left out'
+                    : point.trendKg === null
+                      ? ''
+                      : formatWeight(point.trendKg, units)}
+                </td>
                 <td>
                   <button
                     type="button"
@@ -161,7 +187,7 @@ export function WeightChart({ points, from, to, units, onRemove }: WeightChartPr
           {points.map((point, index) => (
             <circle
               key={point.date}
-              className={`trend-dot${point.date === selected?.date ? ' is-selected' : ''}`}
+              className={`trend-dot${point.counted ? '' : ' is-after-eating'}${point.date === selected?.date ? ' is-selected' : ''}`}
               cx={xs[index]}
               cy={y(shown(point.kg))}
               r={point.date === selected?.date ? 5 : 4}

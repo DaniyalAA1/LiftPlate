@@ -52,17 +52,49 @@ describe('the Trends tab', () => {
     openTrends()
     const card = screen.getByRole('region', { name: 'Log your weight' })
     fireEvent.change(within(card).getByLabelText('Weight (lb)'), { target: { value: '180' } })
+    fireEvent.change(within(card).getByLabelText('Time'), { target: { value: '07:42' } })
+    fireEvent.click(within(card).getByLabelText('Before eating or drinking, after the bathroom'))
     fireEvent.click(within(card).getByRole('button', { name: 'Save weight' }))
 
     expect(within(card).getByRole('status').textContent).toBe(
-      'Saved 180.0 lb for today. Your trend weight is 180.0 lb, and your profile now uses it for your targets.',
+      'Saved 180.0 lb for today, 7:42 am, empty stomach. Your trend weight is 180.0 lb, and your profile now uses it for your targets.',
     )
+    // Ticked again for each weigh-in.
+    expect(
+      (
+        within(card).getByLabelText(
+          'Before eating or drinking, after the bathroom',
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(false)
     expect(savedProfile().weightKg).toBeCloseTo(81.65, 2)
     expect(JSON.parse(localStorage.getItem('weight-log-v1')!)).toHaveLength(1)
     // One weigh-in is not enough to judge.
     const verdict = screen.getByRole('region', { name: 'Is your eating on track?' })
     expect(verdict.textContent).toMatch(/3 more weigh-ins and 10 more days to go/)
     expect(screen.getByRole('img', { name: /Your weight from/ })).toBeTruthy()
+  })
+
+  it('shows a weigh-in after eating but keeps it out of the trend and the profile', () => {
+    saveProfile(testProfile)
+    localStorage.setItem(
+      'weight-log-v1',
+      JSON.stringify([{ date: '2026-12-16', kg: 82, time: '07:30', emptyStomach: true }]),
+    )
+    openTrends()
+    const card = screen.getByRole('region', { name: 'Log your weight' })
+    fireEvent.change(within(card).getByLabelText('Weight (lb)'), { target: { value: '185' } })
+    fireEvent.change(within(card).getByLabelText('Time'), { target: { value: '19:15' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Save weight' }))
+
+    expect(within(card).getByRole('status').textContent).toBe(
+      'Saved 185.0 lb for today, 7:15 pm, after eating or drinking. It shows on the graph but stays out of your trend.',
+    )
+    expect(savedProfile().weightKg).toBe(testProfile.weightKg)
+    fireEvent.click(screen.getByRole('button', { name: /Show as a list, to fix or remove/ }))
+    const today = screen.getByRole('row', { name: /Thu, Dec 17/ })
+    expect(today.textContent).toMatch(/7:15 pm, after eating or drinking/)
+    expect(today.textContent).toMatch(/Left out/)
   })
 
   it('refuses a weight out of range and says the range in the units shown', () => {

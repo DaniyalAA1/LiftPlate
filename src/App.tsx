@@ -378,7 +378,9 @@ function App() {
                 today={today}
                 units={profile?.units ?? unitsWithoutProfile}
                 weights={weightLog}
-                onLogWeight={(date, kg) => handleChangeWeights(logWeight(weightLog, date, kg))}
+                onLogWeight={(date, kg, details) =>
+                  handleChangeWeights(logWeight(weightLog, date, kg, details))
+                }
                 onRemoveWeight={(date) => handleChangeWeights(removeWeight(weightLog, date))}
                 onChangeUnits={handleChangeUnits}
                 onUseMaintenance={handleUseMaintenance}
