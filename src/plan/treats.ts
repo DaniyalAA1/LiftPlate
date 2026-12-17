@@ -1,6 +1,7 @@
 // Treat days: a planned dessert, such as soft serve or a cookie, inside a meal's calories.
 // The treat is chosen first, and the rest of the plate is built from what is left.
 
+import { sugarTowardLimit } from '../foods/addedSugar.ts'
 import { isUnwanted, predictLike, type LikeModel } from '../likes/learning.ts'
 import type { Meal, MenuItem, Nutrition, Station } from '../menuTypes.ts'
 import { addMore, scaleMore, type MoreInfo, type MoreKey } from '../tracker/moreNutrients.ts'
@@ -42,6 +43,15 @@ export const MAX_TREATS_PER_WEEK = 7
 // A treat may land this far from its size: a cookie is not exactly 250 calories.
 const TREAT_CALORIE_RANGE = { low: 0.6, high: 1.3 }
 const TREAT_SERVING_CHOICES = [1, 2, 3]
+// A treat may use at most this share of the day's added-sugar and saturated-fat limits.
+// Two soft serves (32 g of sugar) left a 36 g day 4 g for both plates, so the plates shrank
+// by 400 calories and 30 g of protein to stay under it (Daniyal, 2026-12-17: "I need to
+// hit my protein, hit my carbs, hit my fats, hit my cals").
+export const TREAT_LIMIT_SHARE = 0.5
+
+/** The day's limits a treat counts against; it may use only part of each. */
+export type TreatLimits = { sugarGrams: number; saturatedFatGrams: number }
+const NO_TREAT_LIMITS: TreatLimits = { sugarGrams: Infinity, saturatedFatGrams: Infinity }
 // The dining hall lists desserts under this category; soft serve is in the ice cream bar.
 const DESSERT_CATEGORY = 'Desserts'
 const ICE_CREAM_BAR = 'Ice Cream'
@@ -196,7 +206,8 @@ export function nextTreatNote(
  * The best treat for this meal near the chosen size: a dessert from the meal's stations
  * or soft serve from the ice cream bar, with no restriction problems and not unwanted.
  * Well-liked treats win over ones that land closer to the size. To go, soft serve is left
- * out because it melts; a cookie or cake travels fine (Daniyal, 2026-11-02).
+ * out because it melts; a cookie or cake travels fine (Daniyal, 2026-11-02). A treat
+ * leaves at least half of the day's added sugar and saturated fat for the meals.
  */
 export function chooseTreat(
   meal: Meal,
@@ -205,6 +216,7 @@ export function chooseTreat(
   restrictions: Restrictions,
   likes: LikeModel,
   toGo = false,
+  dayLimits: TreatLimits = NO_TREAT_LIMITS,
 ): PlatePart | null {
   const target = treatCalories(size)
   const iceCreamBar = toGo ? undefined : selfServeBars.find((bar) => bar.name === ICE_CREAM_BAR)
@@ -233,6 +245,14 @@ export function chooseTreat(
       for (const servings of TREAT_SERVING_CHOICES) {
         const total = calories * servings
         if (total < target * TREAT_CALORIE_RANGE.low || total > target * TREAT_CALORIE_RANGE.high) {
+          continue
+        }
+        const sugar = (sugarTowardLimit(item.nutrition!) ?? 0) * servings
+        const saturatedFat = (item.nutrition!.saturatedFatGrams ?? 0) * servings
+        if (
+          sugar > dayLimits.sugarGrams * TREAT_LIMIT_SHARE ||
+          saturatedFat > dayLimits.saturatedFatGrams * TREAT_LIMIT_SHARE
+        ) {
           continue
         }
         // Likes from -1 to 1, minus up to about 0.6 for landing off the size.

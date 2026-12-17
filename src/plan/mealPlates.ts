@@ -13,6 +13,7 @@ import {
   type MealBudget,
   type Plate,
 } from './plateBuilder.ts'
+import { calculateTargets } from '../profile/targets.ts'
 import { redMeatAllowance, weekStart } from './redMeat.ts'
 import { budgetAfterTreat, chooseTreat, treatIsDue, withTreat } from './treats.ts'
 
@@ -88,6 +89,7 @@ export function platesForMeal(input: MealPlatesInput): MealPlates {
     menuDate,
     treatsSoFar,
   )
+  const targets = calculateTargets(profile)
   const treat = treatDue
     ? chooseTreat(
         meal,
@@ -96,6 +98,10 @@ export function platesForMeal(input: MealPlatesInput): MealPlates {
         profile.restrictions,
         likesModel,
         toGo,
+        {
+          sugarGrams: targets.addedSugarLimitGrams,
+          saturatedFatGrams: targets.saturatedFatLimitGrams,
+        },
       )
     : null
   // The treat is set aside first; if nothing else fits around it, the plate goes without.

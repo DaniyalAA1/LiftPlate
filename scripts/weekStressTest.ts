@@ -2,8 +2,9 @@
 // every day and the week against every goal, and on a day short of protein allows one small
 // snack (a single Greek yogurt, under 20 g of protein) before calling the day a fail.
 //
-// Run with a folder of saved menus named like isr-2026-12-14.json:
-//   npx tsx scripts/weekStressTest.ts path/to/menus 2026-12-14
+// Run with a folder of saved menus named like isr-2026-12-14.json, and optionally a file
+// holding a student's backup code (Profile, "Copy backup code") to plan for their profile:
+//   npx tsx scripts/weekStressTest.ts path/to/menus 2026-12-14 [backup-code.txt]
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -13,11 +14,12 @@ import { NO_LIKES } from '../src/likes/likesStorage.ts'
 import type { HallDayMenu } from '../src/menuTypes.ts'
 import { mainOf, planWeek, type WeekPlanDay } from '../src/plan/weekPlan.ts'
 import { judge, shortDay, weekScore, weekVerdict, type ScoreRow } from '../src/plan/weekScore.ts'
+import { backupFromCode } from '../src/profile/profileBackup.ts'
 import type { Profile } from '../src/profile/profileTypes.ts'
 import type { FoodEntry } from '../src/tracker/foodLog.ts'
 import { testProfile } from '../src/tracker/testFixtures.ts'
 
-const [menuFolder, firstDay] = process.argv.slice(2)
+const [menuFolder, firstDay, backupFile] = process.argv.slice(2)
 if (!menuFolder || !/^\d{4}-\d{2}-\d{2}$/.test(firstDay ?? '')) {
   console.error('Usage: npx tsx scripts/weekStressTest.ts <menu folder> <YYYY-MM-DD>')
   process.exit(1)
@@ -25,7 +27,12 @@ if (!menuFolder || !/^\d{4}-\d{2}-\d{2}$/.test(firstDay ?? '')) {
 
 // Daniyal's targets (166 g protein, 2,000 mg sodium aim, 2,300 cap) and loved kinds
 // (2026-12-15).
-const profile: Profile = {
+const backup = backupFile ? backupFromCode(readFileSync(backupFile, 'utf8').trim()) : null
+if (backupFile && backup === null) {
+  console.error('That file does not hold a backup code.')
+  process.exit(1)
+}
+const profile: Profile = backup?.profile ?? {
   ...testProfile,
   foodKinds: {
     loved: ['grilled', 'chicken', 'turkey', 'mediterranean', 'fruit', 'vegetables', 'softServe'],

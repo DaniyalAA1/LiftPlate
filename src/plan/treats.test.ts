@@ -110,6 +110,15 @@ describe('chooseTreat', () => {
     expect(treat.role).toBe('treat')
   })
 
+  it('leaves at least half of the day’s added sugar and saturated fat for the meals', () => {
+    // On ISR 2026-12-17 two soft serves (32 g of sugar) left a 36 g day 4 g for both plates,
+    // and the plates shrank by 400 calories and 30 g of protein to stay under it.
+    const limits = { sugarGrams: 36, saturatedFatGrams: 16 }
+    const treat = chooseTreat(dinner, bars, 'medium', NO_RESTRICTIONS, noLikes, false, limits)!
+    expect(treat.item.name).toBe('Carrot Cake with Walnuts & Pecans')
+    expect(treat.servings).toBe(1)
+  })
+
   it('never picks a treat that breaks a restriction, or a dish that is not a dessert', () => {
     const noDairy = { ...NO_RESTRICTIONS, avoid: ['Milk' as const] }
     const treat = chooseTreat(dinner, bars, 'medium', noDairy, noLikes)!
