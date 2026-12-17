@@ -56,6 +56,10 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
 
   const meals = likes.data.meals.filter((meal) => meal.date === today)
   const foods = foodsOn(foodLog.entries, today)
+  // Only a student who has trouble eating enough has room set aside for usual snacks;
+  // for everyone else a snack is extra, and the next plate makes room for it.
+  const snacksPlannedFor =
+    profile !== null && snackAllowance(profile.snacking, calculateTargets(profile).calories) > 0
   // Offered until something is logged today, so a second tap cannot double it.
   const yesterdaysFoods =
     foods.length === 0 ? foodsAgain(foodLog.entries, addDays(today, -1), today) : []
@@ -204,7 +208,7 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
             <p>
               Added {justAdded.length === 1 ? justAdded[0].name : `${justAdded.length} foods`} (
               {formatNumber(justAdded.reduce((sum, food) => sum + food.calories, 0))} calories).{' '}
-              {justAdded.every((food) => food.usualSnack)
+              {snacksPlannedFor && justAdded.every((food) => food.usualSnack)
                 ? 'It was already planned for, so your meals stay the same.'
                 : 'Your next plate takes it into account.'}
             </p>

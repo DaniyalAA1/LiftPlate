@@ -67,10 +67,16 @@ export function snackKind(value: SnackKind) {
   return SNACK_KINDS.find((kind) => kind.value === value)!
 }
 
-/** How many snacks a day the routine plans for. Someone who eats too little gets at least one. */
+/**
+ * How many snacks a day the meals leave room for. Snacks are not always eaten and meals
+ * are, so the meals aim at the whole day and a snack is suggested only when they can't
+ * reach it (Daniyal, 2026-12-17). Someone who has trouble eating enough still gets room
+ * for their snacks, at least one, so no plate has to be huge.
+ */
 export function plannedSnacksPerDay(routine: SnackRoutine): number {
+  if (routine.feeling !== 'moreFood') return 0
   const perDay = SNACK_FREQUENCIES.find((option) => option.value === routine.frequency)!.perDay
-  return routine.feeling === 'moreFood' ? Math.max(perDay, 1) : perDay
+  return Math.max(perDay, 1)
 }
 
 /**
@@ -163,4 +169,95 @@ export function snackNote(
     return 'Big plates hard to finish? In Profile, under snacks, choose “I have trouble eating enough” and part of this moves to easy snacks.'
   }
   return null
+}
+
+// A day this many grams short of protein, or this share short of calories, gets a snack
+// suggested; less is within what labels and scoops vary by.
+const SNACK_PROTEIN_GAP_GRAMS = 5
+const SNACK_CALORIE_GAP_SHARE = 0.1
+// Never more than this many of one snack in a suggestion.
+const MOST_OF_ONE_SNACK = 2
+// Offered when none of the student's usual snacks has much protein.
+const PROTEIN_SNACKS: SnackKind[] = ['greekYogurt', 'proteinBar']
+
+export type SnackSuggestion = {
+  kind: SnackKind
+  count: number
+  proteinGrams: number
+  calories: number
+  /** "Meals alone leave protein 15 g short. A protein bar (20 g protein, 200 cal) closes it." */
+  text: string
+}
+
+const article = (label: string) => (/^[aeiou]/i.test(label) ? 'an' : 'a')
+
+/**
+ * A snack for a day the meals can't complete, chosen from the student's usual snacks: the
+ * fewest calories that close the protein gap, or for a day short only of calories, the
+ * smallest that closes that. Null when the meals reach both, or for a student with past or
+ * current disordered eating, who is never pushed to eat more.
+ */
+export function snackToClose(
+  profile: Pick<Profile, 'snacking' | 'conditions'>,
+  short: { proteinGrams: number; calories: number },
+  calorieTarget: number,
+): SnackSuggestion | null {
+  if (profile.conditions.includes('disorderedEating')) return null
+  const proteinGap = Math.round(short.proteinGrams)
+  const calorieGap = Math.round(short.calories)
+  const needsProtein = proteinGap >= SNACK_PROTEIN_GAP_GRAMS
+  if (!needsProtein && calorieGap < calorieTarget * SNACK_CALORIE_GAP_SHARE) return null
+
+  const usual = profile.snacking.usual.map(snackKind)
+  const withProtein = usual.filter((kind) => (kind.proteinGrams ?? 0) >= 10)
+  const options = needsProtein
+    ? withProtein.length > 0
+      ? withProtein
+      : PROTEIN_SNACKS.map(snackKind)
+    : usual.filter((kind) => kind.value !== 'other').length > 0
+      ? usual.filter((kind) => kind.value !== 'other')
+      : [snackKind('fruit'), ...PROTEIN_SNACKS.map(snackKind)]
+  const gapOf = (kind: (typeof SNACK_KINDS)[number]) =>
+    needsProtein ? proteinGap / (kind.proteinGrams ?? 1) : calorieGap / kind.calories
+  const choices = options.flatMap((kind) => {
+    const count = Math.min(MOST_OF_ONE_SNACK, Math.max(1, Math.ceil(gapOf(kind))))
+    const proteinGrams = (kind.proteinGrams ?? 0) * count
+    const calories = kind.calories * count
+    const closes = needsProtein ? proteinGrams >= proteinGap : calories >= calorieGap
+    return [{ kind, count, proteinGrams, calories, closes }]
+  })
+  // The fewest calories among those that close the gap; when none does, the most protein.
+  const closing = choices.filter((choice) => choice.closes)
+  const best =
+    closing.length > 0
+      ? closing.reduce((first, second) => (second.calories < first.calories ? second : first))
+      : choices.reduce((first, second) =>
+          second.proteinGrams > first.proteinGrams ? second : first,
+        )
+
+  // "protein bar", but "Greek yogurt" keeps its capital.
+  const label = best.kind.label.startsWith('Greek')
+    ? best.kind.label
+    : best.kind.label.toLowerCase()
+  // "2 protein bars", "2 Greek yogurts"; others, such as nuts, by the serving.
+  const what =
+    best.count === 1
+      ? `${article(label)} ${label}`
+      : best.kind.value === 'proteinBar' || best.kind.value === 'greekYogurt'
+        ? `${best.count} ${label}s`
+        : `${best.count} servings of ${label}`
+  const numbers = `${best.proteinGrams} g protein, ${best.calories} cal`
+  const gapText = needsProtein
+    ? `Meals alone leave protein ${proteinGap} g short.`
+    : `Meals alone leave you ${calorieGap.toLocaleString('en-US')} calories short.`
+  const fix = best.closes
+    ? `${what[0].toUpperCase()}${what.slice(1)} (${numbers}) closes it.`
+    : `${what[0].toUpperCase()}${what.slice(1)} (${numbers}) gets ${needsProtein ? `${best.proteinGrams} g` : `${best.calories} cal`} of it.`
+  return {
+    kind: best.kind.value,
+    count: best.count,
+    proteinGrams: best.proteinGrams,
+    calories: best.calories,
+    text: `${gapText} ${fix}`,
+  }
 }

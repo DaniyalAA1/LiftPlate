@@ -182,7 +182,9 @@ describe('a workout the student builds', () => {
     expect(screen.getByRole('note').textContent).toMatch(/Last time was lighter/)
     fireEvent.click(screen.getByRole('button', { name: 'I’m lighter on purpose' }))
     expect(screen.getByRole('note').textContent).toMatch(/Got it/)
-  })
+    // Eight workouts played through the whole app: about 13 s alone, and past the usual 15 s
+    // limit when every test file runs at once.
+  }, 40_000)
 
   it('keeps the lighter note until the student says it is on purpose', () => {
     openTrain()

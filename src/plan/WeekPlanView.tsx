@@ -10,7 +10,7 @@ import {
   type NutrientRow,
 } from '../tracker/nutrients.ts'
 import { MoreNutrientList } from '../tracker/FoodLabel.tsx'
-import { snackAllowance } from '../tracker/snacks.ts'
+import { snackAllowance, snackToClose, type SnackSuggestion } from '../tracker/snacks.ts'
 import { PlateParts } from './SuggestedPlate.tsx'
 import { WeekCalendar, WeekScorecard } from './WeekGlance.tsx'
 import { useWeekPlan, type WeekPlanState } from './useWeekPlan.ts'
@@ -114,9 +114,29 @@ function WeekPlanDays({ hallId, profile }: { hallId: string; profile: Profile })
           plan={plan}
           usualHallId={hallId}
           startsOpen={day.date === openDate}
+          snack={daySnack(profile, day)}
         />
       ))}
     </>
+  )
+}
+
+/** Calories a day keeps for usual snacks (only when the profile asks for room), less any logged. */
+function snackRoom(profile: Profile, day: WeekPlanDay): number {
+  return Math.max(0, snackAllowance(profile.snacking, day.targets.calories) - day.foodCalories)
+}
+
+/** A snack for a full day whose meals can't reach its protein or calories; else null. */
+function daySnack(profile: Profile, day: WeekPlanDay): SnackSuggestion | null {
+  if (!day.complete) return null
+  const calorieTarget = day.targets.calories - snackRoom(profile, day)
+  return snackToClose(
+    profile,
+    {
+      proteinGrams: day.targets.proteinGrams - day.nutrients.proteinGrams,
+      calories: calorieTarget - day.calories,
+    },
+    calorieTarget,
   )
 }
 
@@ -138,10 +158,8 @@ function WeekSummary({
   failedMenus: number
 }) {
   const complete = days.filter((day) => day.complete)
-  // The meals leave room for usual snacks, less what is already logged that day.
-  const rows = weekScore(complete, (day) =>
-    Math.max(0, snackAllowance(profile.snacking, day.targets.calories) - day.foodCalories),
-  )
+  const rows = weekScore(complete, (day) => snackRoom(profile, day))
+  const snackDays = complete.filter((day) => daySnack(profile, day) !== null)
   const redMeat = days.reduce((sum, day) => sum + day.redMeatMeals, 0)
   const treats = days.reduce((sum, day) => sum + day.treats, 0)
   return (
@@ -157,9 +175,18 @@ function WeekSummary({
               : `Counts the ${count(complete.length, 'day', 'days')} with every meal planned.`}
           </p>
           <WeekScorecard rows={rows} />
+          {snackDays.length > 0 && (
+            <p className="snack-suggestion" role="note">
+              Meals alone can't reach your goals on{' '}
+              {snackDays
+                .map((day) => (day.date === today ? 'today' : dayLabel(day.date).split(',')[0]))
+                .join(', ')}
+              . Open the day for a snack that closes it.
+            </p>
+          )}
           <p className="hint">
             Tap a goal for each day's amount. Each dot is a day: green hit, yellow close, red
-            missed. Snacks you haven't logged are not counted.
+            missed. The meals aim at the whole day; snacks you haven't logged are not counted.
           </p>
         </>
       ) : (
@@ -224,11 +251,14 @@ function DayCard({
   plan,
   usualHallId,
   startsOpen,
+  snack,
 }: {
   day: WeekPlanDay
   plan: WeekPlanState
   usualHallId: string
   startsOpen: boolean
+  /** What closes the day when its meals can't, or null when they reach its goals. */
+  snack: SnackSuggestion | null
 }) {
   const isToday = day.date === plan.today
   return (
@@ -246,6 +276,11 @@ function DayCard({
           onChoose={(choice) => plan.choose(day.date, meal.mealName, choice)}
         />
       ))}
+      {snack && (
+        <p className="snack-suggestion" role="note">
+          {snack.text}
+        </p>
+      )}
       {day.calories > 0 && (
         <details className="how-calculated">
           <summary>The day's numbers</summary>

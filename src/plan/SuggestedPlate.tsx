@@ -339,6 +339,7 @@ function PlateOption({
         partners={partners}
         dayBefore={dayBefore}
         caloriesBefore={caloriesBefore}
+        profile={profile}
       />
       <PlateNutrients
         dayBefore={dayBefore}

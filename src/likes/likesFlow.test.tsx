@@ -188,7 +188,8 @@ describe('learning what the student likes', () => {
     expect(within(plateCard()).getByText(/Your lunch always starts on To go/)).toBeTruthy()
   })
 
-  it('plans around a usual snack, and logging it leaves the plate alone', async () => {
+  it('plans the meals for the whole day even with a usual snack, and a logged one counts', async () => {
+    // Daniyal, 2026-12-17: snacks are not always eaten, meals are, so nothing is set aside.
     localStorage.setItem(
       'profile-v1',
       JSON.stringify({
@@ -198,16 +199,11 @@ describe('learning what the student likes', () => {
     )
     render(<App />)
     await screen.findByRole('region', { name: 'Suggested plates' })
-    expect(
-      within(plateCard()).getByText(/set aside for your usual snacks \(greek yogurt\)/),
-    ).toBeTruthy()
+    expect(within(plateCard()).queryByText(/set aside for your usual snacks/)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Today' }))
     fireEvent.click(screen.getByRole('button', { name: /Had my usual: Greek yogurt/ }))
-    expect(screen.getByText(/already planned for, so your meals stay the same/)).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
-    expect(within(plateCard()).queryByText(/than planned today/)).toBeNull()
+    expect(screen.getByText(/Your next plate takes it into account/)).toBeTruthy()
   })
 
   it('hides a dish rated 0 from the plate and marks it on the menu', async () => {

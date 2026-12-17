@@ -45,6 +45,20 @@ test('the week at a glance: a calendar of meals and every goal added up', async 
   await phone.expectHealthy()
 })
 
+test('a day the meals cannot complete suggests a snack, and others do not', async ({ page }) => {
+  // A 118 kg student's protein goal is more than Tuesday's and Wednesday's menus allow.
+  const phone = await openOnPhone(page, { at: MONDAY_MORNING, profile: { weightKg: 118 } })
+  await openWeekPlan(page)
+  const snackOn = (name: string) => dayCard(page, name).locator('.snack-suggestion')
+  await expect(snackOn('Tuesday, Dec 15')).toHaveText(
+    /^Meals alone leave protein \d+ g short\. .+ closes it\.$/,
+  )
+  // Snacks are extra (Daniyal, 2026-12-17): a day the meals complete gets none.
+  await expect(snackOn('Thursday, Dec 17')).toHaveCount(0)
+  await expect(page.getByText(/Meals alone can't reach your goals on Tuesday/)).toBeVisible()
+  await phone.expectHealthy()
+})
+
 test('a swapped plate is saved, and the Menu points it out', async ({ page }) => {
   const phone = await openOnPhone(page, { at: MONDAY_MORNING })
   await openWeekPlan(page)

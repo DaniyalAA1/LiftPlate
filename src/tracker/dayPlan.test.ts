@@ -66,6 +66,8 @@ describe('protein left for meals after usual snacks', () => {
       { ...testProfile, snacking: { frequency: 'once', usual, feeling: 'works' } },
       'Lunch',
       logs,
+      // Room is set aside only when a day's plan asks for a snack (see plannedSnacksPerDay).
+      1,
     ).regular
 
   it('is unchanged with no snacks', () => {

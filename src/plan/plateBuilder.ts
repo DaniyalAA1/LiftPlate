@@ -107,12 +107,26 @@ function fitsRole(role: BuiltRole, item: MenuItem): boolean {
 }
 // A main served in portions this small (grams) may be taken four times.
 const SMALL_SCOOP_GRAMS = 90
+// How much reaching the protein share counts, next to about 1 for each of calories, carbs,
+// fat, and fiber. Doubled to 6 when carbs and fat were added, so they never cost the protein
+// share; raised to 10 when a third scoop of a starch made full carbs reachable, since 6 let a
+// day trade 12 g of protein for carbs (Daniyal, 2026-12-17: "I need to hit my protein, hit
+// my carbs, hit my fats, hit my cals", and protein comes first).
+const PROTEIN_WEIGHT = 10
+// Going over sodium, sugar, and saturated fat costs as much more as protein counts, so the
+// raise moves protein ahead of calories, carbs, and fat but never ahead of harmful excess
+// (Daniyal, 2026-12-16: protein wins, but not with "a crap ton of sodium").
+const LIMIT_WEIGHT = PROTEIN_WEIGHT / 6
+
+// A third scoop of a starch: two of quinoa or rice give about 80 g of carbs, and a student
+// eating 2,700 calories in two meals needs about 156 g a meal. With two, Daniyal's days came
+// in 60 to 80 g short of carbs.
 const SERVING_CHOICES: Record<BuiltRole, number[]> = {
   main: [1, 2, 3],
   extraProtein: [1, 2],
   side: [1, 2],
   vegetable: [1, 2],
-  starch: [1, 2],
+  starch: [1, 2, 3],
 }
 // Only the best dishes for each role are combined, which keeps the search quick. Protein
 // dishes are ranked by nutrition; the others by nutrition and likes together, so a favorite
@@ -539,8 +553,7 @@ function scoreVector(
   const fatMiss = missShare(vector[AT_FAT], budget.fatGrams)
   const likeOfPlate = vector[AT_LIKE] / Math.max(calories, 1)
   return (
-    // Doubled when carbs and fat were added, so they never cost the protein share.
-    6 * proteinReached -
+    PROTEIN_WEIGHT * proteinReached -
     proteinShortCost(protein, budget.proteinGrams, harm.proteinFloor) +
     fiberWeight * fiberReached +
     SOLUBLE_FIBER_WEIGHT *
@@ -548,10 +561,15 @@ function scoreVector(
     1.5 * calorieMiss -
     carbMiss -
     fatMiss -
-    overLimitCost(vector[AT_SODIUM], budget.sodiumGoalMilligrams, 2, harm.sodium) -
+    overLimitCost(vector[AT_SODIUM], budget.sodiumGoalMilligrams, 2 * LIMIT_WEIGHT, harm.sodium) -
     // Natural sugar in fruit, vegetables, and plain dairy does not count (addedSugar.ts).
-    overLimitCost(vector[AT_SUGAR], budget.sugarLimitGrams, 1, harm.limits) -
-    overLimitCost(vector[AT_SATURATED_FAT], budget.saturatedFatLimitGrams, 1, harm.limits) +
+    overLimitCost(vector[AT_SUGAR], budget.sugarLimitGrams, LIMIT_WEIGHT, harm.limits) -
+    overLimitCost(
+      vector[AT_SATURATED_FAT],
+      budget.saturatedFatLimitGrams,
+      LIMIT_WEIGHT,
+      harm.limits,
+    ) +
     moreScore(vector, budget) +
     (proteinReached >= PROTEIN_BEFORE_FLAVOR ? enjoymentWeight * likeOfPlate : 0)
   )

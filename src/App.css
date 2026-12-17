@@ -4099,3 +4099,13 @@ h2 .workout-name-button {
   padding: 3px 0;
   font-variant-numeric: tabular-nums;
 }
+
+/* A snack suggested for a day the meals can't complete. */
+.snack-suggestion {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--notice);
+  color: var(--notice-text);
+  font-size: 0.9rem;
+}

@@ -5,6 +5,8 @@ import {
   routineNote,
   snackAllowance,
   snackNote,
+  snackToClose,
+  type SnackKind,
   type SnackRoutine,
 } from './snacks.ts'
 
@@ -15,8 +17,15 @@ describe('snackAllowance', () => {
     expect(snackAllowance(NO_SNACK_ROUTINE, 2500)).toBe(0)
   })
 
+  it('sets nothing aside by default: snacks are extra, and meals aim at the whole day', () => {
+    // Daniyal, 2026-12-17: "snacks are conditional, not always eaten, meals are always eaten".
+    expect(snackAllowance(daniyal, 2500)).toBe(0)
+    const structured: SnackRoutine = { frequency: 'few', usual: ['nuts'], feeling: 'structure' }
+    expect(snackAllowance(structured, 2500)).toBe(0)
+  })
+
   it('sets aside a typical portion of the usual snack, once a day', () => {
-    expect(snackAllowance(daniyal, 2500)).toBe(140)
+    expect(snackAllowance(daniyal, 2500, 1)).toBe(140)
   })
 
   it('averages the usual snacks and counts each snack of the day', () => {
@@ -25,7 +34,7 @@ describe('snackAllowance', () => {
       usual: ['fruit', 'proteinBar'],
       feeling: 'structure',
     }
-    expect(snackAllowance(routine, 2500)).toBe(300)
+    expect(snackAllowance(routine, 2500, 2)).toBe(300)
   })
 
   it('gives someone who has trouble eating enough a real share of the day for snacks', () => {
@@ -58,5 +67,54 @@ describe('snack wording', () => {
       const note = routineNote({ ...daniyal, feeling }, 140, [])
       expect(note).not.toMatch(/less|cut|reduce|too much/i)
     }
+  })
+})
+
+describe('snackToClose', () => {
+  // Daniyal's routine (2026-12-17): a Greek yogurt, a protein bar, or something else.
+  const student = {
+    conditions: [],
+    snacking: {
+      frequency: 'once',
+      usual: ['greekYogurt', 'proteinBar', 'other'],
+      feeling: 'works',
+    } satisfies SnackRoutine,
+  }
+
+  it('suggests nothing when the meals reach protein and calories', () => {
+    expect(snackToClose(student, { proteinGrams: 3, calories: 120 }, 2690)).toBeNull()
+  })
+
+  it('closes a protein gap with the fewest calories', () => {
+    // Thursday 12-17: 178 of 193 g. One yogurt (13 g) falls short; one bar (20 g) closes it.
+    const snack = snackToClose(student, { proteinGrams: 15, calories: 0 }, 2690)!
+    expect(snack.kind).toBe('proteinBar')
+    expect(snack.count).toBe(1)
+    expect(snack.text).toBe(
+      'Meals alone leave protein 15 g short. A protein bar (20 g protein, 200 cal) closes it.',
+    )
+  })
+
+  it('says how much a snack gets when even two cannot close the gap', () => {
+    // Tuesday 12-15, whose menu has almost no lean protein.
+    const snack = snackToClose(student, { proteinGrams: 60, calories: 300 }, 2690)!
+    expect(snack.text).toMatch(/2 protein bars \(40 g protein, 400 cal\) gets 40 g of it\.$/)
+  })
+
+  it('offers a protein snack even when the usual ones have little protein', () => {
+    const chips = { ...student, snacking: { ...student.snacking, usual: ['chips'] as SnackKind[] } }
+    const snack = snackToClose(chips, { proteinGrams: 10, calories: 0 }, 2690)!
+    expect(snack.text).toMatch(/A Greek yogurt \(13 g protein, 140 cal\) closes it\.$/)
+  })
+
+  it('closes a day short only of calories', () => {
+    const snack = snackToClose(student, { proteinGrams: 0, calories: 400 }, 2690)!
+    expect(snack.text).toMatch(/^Meals alone leave you 400 calories short\./)
+    expect(snack.calories).toBeGreaterThanOrEqual(400)
+  })
+
+  it('never pushes a student with disordered eating to eat more', () => {
+    const careful = { ...student, conditions: ['disorderedEating' as const] }
+    expect(snackToClose(careful, { proteinGrams: 30, calories: 500 }, 2690)).toBeNull()
   })
 })

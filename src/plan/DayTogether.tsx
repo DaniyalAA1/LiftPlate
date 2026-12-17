@@ -1,26 +1,44 @@
 // On each suggested plate, the plates later (or earlier) today that it was planned with, and
 // what the whole day adds up to with them, so the student sees that the meals fit together.
 
+import type { Profile } from '../profile/profileTypes.ts'
 import { addNutrients, nutrientsOfTotals } from '../tracker/nutrients.ts'
+import { snackToClose } from '../tracker/snacks.ts'
 import type { DayPartner } from './dayPairing.ts'
 import type { DayBefore } from './PlateNutrients.tsx'
 import { plateMore, totalsOf, type Plate } from './plateBuilder.ts'
 
 const formatNumber = (amount: number) => Math.round(amount).toLocaleString('en-US')
 
-type Amount = { label: string; amount: number; target: number; unit: string; limit: boolean }
+type Amount = {
+  label: string
+  amount: number
+  target: number
+  unit: string
+  /** A goal to reach, a target to land near (within 10%), or a limit to stay under. */
+  kind: 'goal' | 'near' | 'limit'
+}
 
-function AmountText({ label, amount, target, unit, limit }: Amount) {
-  const over = limit && Math.round(amount) > Math.round(target)
-  // Goals within 10% count as met, as on the plate's bars.
-  const short = !limit && amount < target * 0.9
+// Calories, carbs, and fat this near their targets are on target, as in the week's scorecard.
+const NEAR_SHARE = 0.1
+
+function AmountText({ label, amount, target, unit, kind }: Amount) {
+  const gap = formatNumber(Math.abs(target - amount))
+  const gapUnit = unit === '' ? ' cal' : unit
+  const over = Math.round(amount) > Math.round(target)
+  const note =
+    kind === 'limit'
+      ? over && ' (over)'
+      : kind === 'goal'
+        ? Math.round(amount) < Math.round(target) && ` (${gap}${gapUnit} short)`
+        : Math.abs(amount - target) > target * NEAR_SHARE &&
+          ` (${gap}${gapUnit} ${over ? 'over' : 'short'})`
   return (
-    <span className={over ? 'nutrient-over' : undefined}>
+    <span className={kind === 'limit' && over ? 'nutrient-over' : undefined}>
       {label} {formatNumber(amount)}
       {unit} of {formatNumber(target)}
       {unit}
-      {over && ' (over)'}
-      {short && ` (${formatNumber(target - amount)}${unit === '' ? ' cal' : unit} short)`}
+      {note}
     </span>
   )
 }
@@ -46,12 +64,15 @@ export function DayTogether({
   partners,
   dayBefore,
   caloriesBefore,
+  profile,
 }: {
   plate: Plate
   partners: DayPartner[]
   dayBefore: DayBefore
   /** Calories eaten today so far, and set aside for snacks still to come. */
   caloriesBefore: number
+  /** For a snack to suggest when the plates can't reach the day's protein or calories. */
+  profile: Pick<Profile, 'snacking' | 'conditions'>
 }) {
   if (partners.length === 0) return null
   const plates = [plate, ...partners.map((partner) => partner.plate)]
@@ -63,20 +84,34 @@ export function DayTogether({
     (plateMore(parts).cholesterolMilligrams ?? 0)
   const { targets } = dayBefore
   const goals: Amount[] = [
-    { label: 'Calories', amount: calories, target: targets.calories, unit: '', limit: false },
+    { label: 'Calories', amount: calories, target: targets.calories, unit: '', kind: 'near' },
     {
       label: 'protein',
       amount: nutrients.proteinGrams,
       target: targets.proteinGrams,
       unit: ' g',
-      limit: false,
+      kind: 'goal',
+    },
+    {
+      label: 'carbs',
+      amount: nutrients.carbGrams,
+      target: targets.carbGrams,
+      unit: ' g',
+      kind: 'near',
+    },
+    {
+      label: 'fat',
+      amount: nutrients.fatGrams,
+      target: targets.fatGrams,
+      unit: ' g',
+      kind: 'near',
     },
     {
       label: 'fiber',
       amount: nutrients.fiberGrams,
       target: targets.fiberGrams,
       unit: ' g',
-      limit: false,
+      kind: 'goal',
     },
   ]
   const limits: Amount[] = [
@@ -85,19 +120,35 @@ export function DayTogether({
       amount: nutrients.sugarGrams,
       target: targets.addedSugarLimitGrams,
       unit: ' g',
-      limit: true,
+      kind: 'limit',
     },
     {
       label: 'sat. fat',
       amount: nutrients.saturatedFatGrams,
       target: targets.saturatedFatLimitGrams,
       unit: ' g',
-      limit: true,
+      kind: 'limit',
     },
     ...(cholesterol > 0
-      ? [{ label: 'cholesterol', amount: cholesterol, target: 300, unit: ' mg', limit: true }]
+      ? [
+          {
+            label: 'cholesterol',
+            amount: cholesterol,
+            target: 300,
+            unit: ' mg',
+            kind: 'limit' as const,
+          },
+        ]
       : []),
   ]
+  const snack = snackToClose(
+    profile,
+    {
+      proteinGrams: targets.proteinGrams - nutrients.proteinGrams,
+      calories: targets.calories - calories,
+    },
+    targets.calories,
+  )
   const joined = (amounts: Amount[]) =>
     amounts.map((amount, index) => (
       <span key={amount.label}>
@@ -129,6 +180,11 @@ export function DayTogether({
         {' · '}
         {joined(limits)}
       </p>
+      {snack && (
+        <p className="snack-suggestion" role="note">
+          {snack.text} Snacks are extra: the meals are planned to cover the day on their own.
+        </p>
+      )}
       <p className="hint">
         Chosen together: under each limit when the menu allows it, then as close to your goals as it
         can get. Cholesterol is kept low too, but never at the cost of protein. Sugar counts what is
