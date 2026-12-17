@@ -8,6 +8,7 @@ import {
   describeWeeklyChange,
   GOAL_TEXT_MAX_LENGTH,
   profileToForm,
+  proteinRangeFor,
   readProfileForm,
   usesPace,
   withBodyGoal,
@@ -35,6 +36,8 @@ import {
 } from '../tracker/snacks.ts'
 import { ADJUSTMENT_STYLES } from '../tracker/mealAdjustment.ts'
 import { BackupSection } from './BackupSection.tsx'
+import type { Backup } from './profileBackup.ts'
+import { NeverSuggestSection } from './NeverSuggestSection.tsx'
 import {
   ACTIVITY_LEVELS,
   BODY_GOALS,
@@ -49,6 +52,13 @@ import {
   type Profile,
 } from './profileTypes.ts'
 import { AVOIDABLE_TAGS, DIETS, type AvoidableTag, type DietId } from './restrictions.ts'
+import {
+  LOVABLE_KINDS,
+  SKIPPABLE_KINDS,
+  type LovableKind,
+  type SkippableKind,
+} from '../likes/foodKinds.ts'
+import { FAT_PERCENT_RANGE } from './targets.ts'
 import { TargetsCard } from './TargetsCard.tsx'
 
 type SaveStatus = 'idle' | 'saved' | 'failed'
@@ -93,6 +103,56 @@ function WeeklyChangeField({
         </p>
       ))}
     </Field>
+  )
+}
+
+/** The student's own protein and fat, each inside its range; carbs fill what is left. */
+function MacroFields({
+  values,
+  errors,
+  update,
+}: {
+  values: ProfileFormValues
+  errors: ProfileFormErrors
+  update: (field: 'ownProteinGrams' | 'ownFatPercent', value: string) => void
+}) {
+  const range = proteinRangeFor(values)
+  return (
+    <>
+      <Field
+        label="Protein a day in grams (optional)"
+        hint={
+          range === null
+            ? 'Leave this empty to use the amount research suggests for you.'
+            : `Research supports ${range.low} to ${range.high} g for you. Leave this empty for the app's pick.`
+        }
+        error={errors.ownProteinGrams}
+      >
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          aria-label="Protein a day"
+          value={values.ownProteinGrams}
+          onChange={(event) => update('ownProteinGrams', event.target.value)}
+        />
+      </Field>
+      <Field
+        label="Percent of calories from fat (optional)"
+        hint={`${FAT_PERCENT_RANGE.low} to ${FAT_PERCENT_RANGE.high}%. Leave this empty for 25%. Less fat leaves more room for carbs, which fill the rest.`}
+        error={errors.ownFatPercent}
+      >
+        <input
+          type="number"
+          inputMode="numeric"
+          min={FAT_PERCENT_RANGE.low}
+          max={FAT_PERCENT_RANGE.high}
+          aria-label="Percent of calories from fat"
+          value={values.ownFatPercent}
+          onChange={(event) => update('ownFatPercent', event.target.value)}
+        />
+      </Field>
+    </>
   )
 }
 
@@ -209,8 +269,10 @@ type ProfileScreenProps = {
   signedIn: boolean
   /** Saves the profile on the device. Returns false if the browser refused. */
   onSave: (profile: Profile) => boolean
-  /** Saves a profile restored from a backup code and refills the form with it. */
-  onRestore: (profile: Profile) => boolean
+  /** The hall the student usually eats at, kept in the backup code. */
+  usualHallId: string | null
+  /** Saves what a backup code restores and refills the form with it. */
+  onRestore: (backup: Backup) => boolean
   /** True when this screen was rebuilt by a restore, so it can confirm the restore. */
   justRestored: boolean
 }
@@ -219,6 +281,7 @@ export function ProfileScreen({
   savedProfile,
   signedIn,
   onSave,
+  usualHallId,
   onRestore,
   justRestored,
 }: ProfileScreenProps) {
@@ -493,6 +556,23 @@ export function ProfileScreen({
             <WeeklyChangeField values={values} errors={errors} update={update} />
           )}
 
+          <Field
+            label={`Goal weight in ${imperial ? 'pounds' : 'kilograms'} (optional)`}
+            hint="Your targets card then shows about how long it takes at your pace."
+            error={errors.goalWeight}
+          >
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              aria-label="Goal weight"
+              value={values.goalWeight}
+              onChange={(event) => update('goalWeight', event.target.value)}
+            />
+          </Field>
+
+          <MacroFields values={values} errors={errors} update={update} />
+
           <Field label="What do you train for?" error={errors.trainingFocus}>
             <select
               aria-label="Training focus"
@@ -560,6 +640,46 @@ export function ProfileScreen({
                 </option>
               ))}
             </select>
+          </Field>
+          <Field
+            label="Foods you love"
+            hint="Dishes of these kinds count as liked until you rate them, so they win plates that fit your nutrition about as well. Your own ratings always come first."
+          >
+            <div className="choice-grid">
+              {LOVABLE_KINDS.map((kind) => (
+                <Checkbox
+                  key={kind.id}
+                  label={kind.label}
+                  checked={values.foodKinds.loved.includes(kind.id)}
+                  onChange={() =>
+                    update('foodKinds', {
+                      ...values.foodKinds,
+                      loved: toggled<LovableKind>(values.foodKinds.loved, kind.id),
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </Field>
+          <Field
+            label="Never suggest these kinds"
+            hint="Left out of every suggested plate, the Whole day, and the Week plan. To leave out one dish, tap Not for me under it on a plate."
+          >
+            <div className="choice-grid">
+              {SKIPPABLE_KINDS.map((kind) => (
+                <Checkbox
+                  key={kind.id}
+                  label={kind.label}
+                  checked={values.foodKinds.skipped.includes(kind.id)}
+                  onChange={() =>
+                    update('foodKinds', {
+                      ...values.foodKinds,
+                      skipped: toggled<SkippableKind>(values.foodKinds.skipped, kind.id),
+                    })
+                  }
+                />
+              ))}
+            </div>
           </Field>
           <Field
             label="Fiber"
@@ -873,7 +993,14 @@ export function ProfileScreen({
         )}
       </form>
 
-      <BackupSection savedProfile={savedProfile} signedIn={signedIn} onRestore={onRestore} />
+      <NeverSuggestSection />
+
+      <BackupSection
+        savedProfile={savedProfile}
+        usualHallId={usualHallId}
+        signedIn={signedIn}
+        onRestore={onRestore}
+      />
     </>
   )
 }

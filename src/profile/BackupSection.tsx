@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { profileFromBackupCode, profileToBackupCode } from './profileBackup.ts'
+import { useLikes } from '../likes/likesContext.ts'
+import { backupFromCode, backupToCode, type Backup } from './profileBackup.ts'
 import type { Profile } from './profileTypes.ts'
 
 type Status =
@@ -7,16 +8,28 @@ type Status =
 
 type BackupSectionProps = {
   savedProfile: Profile | null
+  usualHallId: string | null
   signedIn: boolean
-  /** Saves the restored profile. Returns false if the browser refused. */
-  onRestore: (profile: Profile) => boolean
+  /** Saves the restored profile, hall, and list. Returns false if the browser refused. */
+  onRestore: (backup: Backup) => boolean
 }
 
-/** Lets the student copy their profile as a code, and paste a code to restore it. */
-export function BackupSection({ savedProfile, signedIn, onRestore }: BackupSectionProps) {
+/**
+ * Lets the student copy their profile, usual hall, and never-suggest list as a code, and paste
+ * a code to restore them.
+ */
+export function BackupSection({
+  savedProfile,
+  usualHallId,
+  signedIn,
+  onRestore,
+}: BackupSectionProps) {
+  const { blocked } = useLikes().data
   const [pastedCode, setPastedCode] = useState('')
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
-  const backupCode = savedProfile ? profileToBackupCode(savedProfile) : null
+  const backupCode = savedProfile
+    ? backupToCode({ profile: savedProfile, usualHallId, blocked })
+    : null
 
   async function copyCode() {
     if (!backupCode) return
@@ -30,15 +43,15 @@ export function BackupSection({ savedProfile, signedIn, onRestore }: BackupSecti
   }
 
   function restore() {
-    const profile = profileFromBackupCode(pastedCode)
-    if (!profile) {
+    const backup = backupFromCode(pastedCode)
+    if (!backup) {
       setStatus({
         kind: 'error',
         message: 'That code could not be read. Copy the whole code and try again.',
       })
       return
     }
-    if (!onRestore(profile)) {
+    if (!onRestore(backup)) {
       setStatus({ kind: 'error', message: 'This browser would not save the profile.' })
       return
     }
@@ -51,8 +64,8 @@ export function BackupSection({ savedProfile, signedIn, onRestore }: BackupSecti
       <h2 id="backup-heading">Back up or restore</h2>
       <p className="hint">
         {signedIn
-          ? 'Your profile is saved to your account. A backup code is an extra copy you can keep.'
-          : 'Your profile is saved only on this device. Keep the backup code somewhere safe, like your notes app, to restore it on a new phone or after clearing your browser.'}
+          ? 'Your profile is saved to your account. A backup code is an extra copy you can keep, with your usual hall and never-suggest list.'
+          : 'Your profile is saved only on this device. Keep the backup code somewhere safe, like your notes app, to restore it, your usual hall, and your never-suggest list on a new phone or after clearing your browser.'}
       </p>
 
       {backupCode ? (

@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { useLikes } from '../likes/likesContext.ts'
 import type { Profile } from '../profile/profileTypes.ts'
 import { calculateTargets } from '../profile/targets.ts'
-import { formatAmount, leftText, nutrientRows } from './nutrients.ts'
+import { formatAmount, leftText, nutrientLine, nutrientRows } from './nutrients.ts'
 import { FoodRow } from './DaySplit.tsx'
 import { FillMeal } from './FillMissing.tsx'
 import { MoreNutrientList } from './FoodLabel.tsx'
@@ -12,6 +12,7 @@ import {
   addDays,
   caloriesAsWeight,
   DAYS_PER_WEEK,
+  dayNutrients,
   weekReport,
   weekNutrients,
   weekVerdict,
@@ -108,6 +109,7 @@ function DayRow({ day }: { day: DayReport }) {
       </li>
     )
   }
+  const { nutrients, complete } = dayNutrients(day)
   const difference = day.target === null ? 0 : day.eaten - day.target
   const tone =
     day.when !== 'past' || Math.abs(difference) < 50 ? '' : difference > 0 ? 'over' : 'under'
@@ -147,6 +149,12 @@ function DayRow({ day }: { day: DayReport }) {
           Total: <strong>{formatNumber(day.eaten)}</strong> calories
           {day.target !== null && ` · target ${formatNumber(day.target)}`}
         </p>
+        <p className="split-nutrients">{nutrientLine(nutrients)}</p>
+        {!complete && (
+          <p className="hint">
+            Something was logged as calories only, so these may be a little low.
+          </p>
+        )}
       </details>
     </li>
   )

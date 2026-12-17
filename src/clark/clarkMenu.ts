@@ -146,10 +146,11 @@ export function describeTodaysFood(
         hallName: menu.hall,
         profile,
         likesData: day.likesData,
-        likesModel: learnLikes(day.likesData.ratings),
+        likesModel: learnLikes(day.likesData.ratings, day.likesData.blocked, profile.foodKinds),
         foods: day.foods,
         workouts: day.workouts,
         toGo: profile.toGoMeals.some((name) => name === meal.name),
+        dayMeals: menu.meals,
         hours: menu.hours,
         nowMinutes: day.nowMinutes,
       })

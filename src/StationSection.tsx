@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
-import { predictLike, type LikeModel } from './likes/learning.ts'
+import { skippedKindOf } from './likes/foodKinds.ts'
+import { isBlocked, predictLike, type LikeModel } from './likes/learning.ts'
 import { useLikes } from './likes/likesContext.ts'
 import { RatingScale } from './likes/RatingScale.tsx'
 import { formatAmount } from './menuDisplay.ts'
@@ -43,10 +44,11 @@ function groupByCategory(items: MenuItem[]): { category: string; items: MenuItem
 }
 
 /** What the app has learned about how much the student likes a dish, in a few words. */
-function likeSummary(model: LikeModel, dishName: string): string | null {
-  const prediction = predictLike(model, dishName)
+function likeSummary(model: LikeModel, item: MenuItem): string | null {
+  const prediction = predictLike(model, item.name, item.category)
   const score = Math.round(prediction.score * 10) / 10
   if (prediction.basis === 'rated') return `Your rating: ${score} (${prediction.detail})`
+  if (prediction.basis === 'loved') return `You love: ${prediction.detail}`
   if (prediction.basis === 'similar') {
     return `Might like: ${score} (from dishes with ${prediction.detail})`
   }
@@ -66,8 +68,15 @@ function MenuItemRow({
   const [rating, setRating] = useState(false)
   const [justRated, setJustRated] = useState<number | null>(null)
   const hated = predictLike(likes.model, item.name).hated
-  const allProblems = hated ? [...problems, 'you rated it 0'] : problems
-  const summary = hated ? null : likeSummary(likes.model, item.name)
+  const blocked = isBlocked(likes.model, item.name)
+  const skippedKind = skippedKindOf(likes.model.kinds, item)
+  const allProblems = [
+    ...problems,
+    ...(hated ? ['you rated it 0'] : []),
+    ...(blocked ? ['on your never-suggest list'] : []),
+    ...(skippedKind ? [`${skippedKind.toLowerCase()}, which you skip`] : []),
+  ]
+  const summary = hated || blocked || skippedKind ? null : likeSummary(likes.model, item)
   const meat = meatKind(item)
   const picture = dishPicture(item.name, item.category)
 
@@ -95,7 +104,21 @@ function MenuItemRow({
         </button>
       </div>
       {allProblems.length > 0 && (
-        <p className="item-problem">Doesn't fit: {allProblems.join(', ')}</p>
+        <p className="item-problem">
+          Doesn't fit: {allProblems.join(', ')}
+          {blocked && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => likes.actions.unblockDish(item.name)}
+              >
+                Suggest again
+              </button>
+            </>
+          )}
+        </p>
       )}
       <NutritionFacts item={item} />
       {(summary || justRated !== null) && (
@@ -109,15 +132,29 @@ function MenuItemRow({
         </div>
       )}
       {rating && (
-        <RatingScale
-          label={item.name}
-          value={null}
-          onChange={(value) => {
-            likes.actions.rateDish(item.name, value, menuDate)
-            setJustRated(value)
-            setRating(false)
-          }}
-        />
+        <>
+          <RatingScale
+            label={item.name}
+            value={null}
+            onChange={(value) => {
+              likes.actions.rateDish(item.name, value, menuDate)
+              setJustRated(value)
+              setRating(false)
+            }}
+          />
+          {!blocked && (
+            <button
+              type="button"
+              className="link-button never-suggest"
+              onClick={() => {
+                likes.actions.blockDish(item.name)
+                setRating(false)
+              }}
+            >
+              Never suggest it
+            </button>
+          )}
+        </>
       )}
     </li>
   )

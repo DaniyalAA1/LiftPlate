@@ -1,5 +1,6 @@
 // Downloads a hall's menu for a day, for the Menu tab and the week plan.
 
+import { withAddedSugarEstimates } from './foods/addedSugar.ts'
 import { menuFilePath } from './menuFiles.ts'
 import type { HallDayMenu } from './menuTypes.ts'
 
@@ -34,5 +35,5 @@ async function fetchMenuFrom(
   if (response.headers?.get('content-type')?.includes('text/html')) return null
   if (!response.ok) throw new Error(`Menu request answered with status ${response.status}`)
   const menu = (await response.json()) as HallDayMenu
-  return menu.date === date ? menu : null
+  return menu.date === date ? withAddedSugarEstimates(menu) : null
 }

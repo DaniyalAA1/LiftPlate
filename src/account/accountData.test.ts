@@ -30,18 +30,23 @@ describe('account data', () => {
     const account: AccountData = {
       ...NO_ACCOUNT_DATA,
       usualHallId: 'ike',
-      likes: { meals: [], ratings: [rating('Beef')] },
+      likes: { meals: [], ratings: [rating('Beef')], blocked: ['Vegan Ham'] },
       foodLog: [food('a')],
     }
     const device: AccountData = {
       ...NO_ACCOUNT_DATA,
       usualHallId: 'isr',
-      likes: { meals: [], ratings: [rating('Beef'), rating('Quinoa')] },
+      likes: {
+        meals: [],
+        ratings: [rating('Beef'), rating('Quinoa')],
+        blocked: ['vegan ham', 'Vegan Ground Beef'],
+      },
       foodLog: [food('a'), food('b')],
     }
     const merged = mergeDeviceIntoAccount(device, account)
     expect(merged.usualHallId).toBe('isr')
     expect(merged.likes.ratings.map((item) => item.dishName)).toEqual(['Beef', 'Quinoa'])
+    expect(merged.likes.blocked).toEqual(['Vegan Ham', 'Vegan Ground Beef'])
     expect(merged.foodLog.map((item) => item.id)).toEqual(['a', 'b'])
   })
 

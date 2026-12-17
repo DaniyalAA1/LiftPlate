@@ -74,6 +74,7 @@ const budget: MealBudget = {
   sodiumGoalMilligrams: 1150,
   sugarLimitGrams: 30,
   saturatedFatLimitGrams: 14,
+  more: {},
 }
 
 const noLikesYet: LikeSettings = { model: learnLikes([]), enjoymentWeight: 1.5 }
@@ -107,6 +108,8 @@ describe('mealBudget', () => {
       proteinGrams: 93.5,
       carbGrams: 130,
       fatGrams: 35,
+      // Half of the FDA's 300 mg a day.
+      more: { cholesterolMilligrams: 150 },
     })
   })
 })
@@ -191,6 +194,15 @@ describe('suggestPlate with likes', () => {
       enjoymentWeight: 1.5,
     }
     const plate = plateFor(dinner, budget, NO_RESTRICTIONS, hatesChicken)!
+    expect(plate.parts.map((part) => part.item.name)).not.toContain('Halal Julienned Chicken')
+  })
+
+  it('never suggests a dish on the never-suggest list', () => {
+    const noChicken: LikeSettings = {
+      model: learnLikes([], ['Halal Julienned Chicken']),
+      enjoymentWeight: 1.5,
+    }
+    const plate = plateFor(dinner, budget, NO_RESTRICTIONS, noChicken)!
     expect(plate.parts.map((part) => part.item.name)).not.toContain('Halal Julienned Chicken')
   })
 
@@ -310,6 +322,17 @@ describe('suggestPlates', () => {
     }
   })
 
+  it('puts a plate around a main already eaten today after every other plate', () => {
+    const plates = suggestPlates(lunch, budget, {
+      restrictions: NO_RESTRICTIONS,
+      likes: noLikesYet,
+      redMeat: redMeatAllowance('noLimit', 0),
+      eatenToday: ['grilled chicken breast'],
+    })
+    const mains = plates.map((plate) => plate.parts.find((part) => part.role === 'main')!.item.name)
+    expect(mains[0]).not.toBe('Grilled Chicken Breast')
+  })
+
   it('offers fewer plates when fewer mains fit', () => {
     const plates = suggestPlates(dinner, budget, {
       restrictions: NO_RESTRICTIONS,
@@ -318,6 +341,36 @@ describe('suggestPlates', () => {
     })
     expect(plates.length).toBeLessThanOrEqual(2)
     expect(plates.length).toBeGreaterThan(0)
+  })
+})
+
+describe('protein from the salad bar', () => {
+  // ISR files tuna and chicken salad under salads, next to plain greens.
+  const lunch: Meal = {
+    name: 'Lunch',
+    stations: [
+      {
+        name: 'Grains & Greens',
+        items: [
+          dish(30, 'Tuna Salad', 'Salads & Salad Bar', 220, 18, 0),
+          dish(31, 'Caprese Salad', 'Salads & Salad Bar', 140, 6, 1),
+          dish(32, 'Kale Chickpea Burgers', 'Entrees', 500, 16, 6),
+          dish(33, 'Steamed Broccoli', 'Vegetables', 40, 3, 3),
+          dish(34, 'Brown Rice', 'Starches', 120, 3, 2),
+        ],
+      },
+    ],
+  }
+
+  it('builds a plate around tuna salad, but not around a light salad', () => {
+    const plates = suggestPlates(lunch, budget, {
+      restrictions: NO_RESTRICTIONS,
+      likes: noLikesYet,
+      redMeat: redMeatAllowance('noLimit', 0),
+    })
+    const mains = plates.map((plate) => plate.parts.find((part) => part.role === 'main')!.item.name)
+    expect(mains[0]).toBe('Tuna Salad')
+    expect(mains).not.toContain('Caprese Salad')
   })
 })
 
@@ -344,12 +397,13 @@ describe('fiber priority', () => {
     fiberWeight,
   })
 
-  it('puts the high-fiber main first only when fiber comes first', () => {
+  it('keeps the chicken as the main, and the bean chili brings the fiber either way', () => {
     const standard = suggestPlate(lunch, budget, choices(FIBER_WEIGHTS.standard))
     const high = suggestPlate(lunch, budget, choices(FIBER_WEIGHTS.high))
     expect(standard?.parts[0].item.name).toBe('Grilled Chicken Breast')
-    expect(high?.parts[0].item.name).toBe('Chicken and Black Bean Chili')
-    expect(high!.totals.fiberGrams).toBeGreaterThan(standard!.totals.fiberGrams)
+    // The chili joins as a second protein, so even the standard plate reaches its fiber share.
+    expect(standard!.totals.fiberGrams).toBeGreaterThanOrEqual(budget.fiberGrams)
+    expect(high!.totals.fiberGrams).toBeGreaterThanOrEqual(standard!.totals.fiberGrams)
   })
 })
 
@@ -380,5 +434,76 @@ describe('the vegetable next to the side', () => {
     expect(roles).toContain('vegetable: Steamed Broccoli Florets')
     expect(roles).not.toContain('side: Steamed Broccoli Florets')
     expect(plate!.totals.fiberGrams).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('every nutrient', () => {
+  // A meal's share of a 300 mg cholesterol limit, and of calcium's 1,300 mg goal.
+  const withShares: MealBudget = {
+    ...budget,
+    more: { cholesterolMilligrams: 150, calciumMilligrams: 650 },
+  }
+
+  /** A dish with its label's cholesterol, sodium, and calcium. */
+  function labeled(
+    item: MenuItem,
+    { cholesterol, sodium, calcium }: { cholesterol?: number; sodium?: number; calcium?: number },
+  ): MenuItem {
+    return {
+      ...item,
+      nutrition: {
+        ...item.nutrition!,
+        sodiumMilligrams: sodium ?? item.nutrition!.sodiumMilligrams,
+        more: {
+          ...(cholesterol === undefined ? {} : { cholesterolMilligrams: cholesterol }),
+          ...(calcium === undefined ? {} : { calciumMilligrams: calcium }),
+        },
+      },
+    }
+  }
+
+  const sides = [
+    dish(5, 'Steamed Broccoli Florets', 'Vegetables', 40, 5, 5),
+    dish(3, 'White Rice', 'Starches', 110, 2, 0),
+  ]
+  const mealOf = (mains: MenuItem[]): Meal => ({
+    name: 'Lunch',
+    stations: [{ name: 'Grillworks', items: [...mains, ...sides] }],
+  })
+  const mainOf = (meal: Meal) =>
+    plateFor(meal, withShares, NO_RESTRICTIONS, noLikesYet)!.parts.find(
+      (part) => part.role === 'main',
+    )!.item.name
+
+  it('passes up a main that would take the day far past its cholesterol limit', () => {
+    // A little more protein, but each serving is most of a meal's cholesterol share.
+    const eggs = labeled(dish(10, 'Scrambled Eggs', 'Proteins', 140, 21, 0), { cholesterol: 120 })
+    const chicken = labeled(dish(11, 'Grilled Chicken', 'Proteins', 140, 19, 0), {
+      cholesterol: 40,
+    })
+    expect(mainOf(mealOf([eggs, chicken]))).toBe('Grilled Chicken')
+  })
+
+  it('keeps most of the protein rather than drop it to dodge a salty main', () => {
+    // A bit over the sodium share, against a low-sodium main with a third of the protein.
+    const salty = labeled(dish(12, 'Salty Chicken', 'Proteins', 150, 20, 0), { sodium: 450 })
+    const light = labeled(dish(13, 'Cheese Pizza', 'Entrees', 150, 6, 1), { sodium: 150 })
+    expect(mainOf(mealOf([salty, light]))).toBe('Salty Chicken')
+  })
+
+  it('chooses the richer side in vitamins and minerals when the rest is close', () => {
+    const chicken = dish(11, 'Grilled Chicken', 'Proteins', 140, 19, 0)
+    // Listed as sides, so only one of them fits on the plate.
+    const kale = labeled(dish(20, 'Kale', 'Appetizers & Sides', 45, 3, 3), { calcium: 200 })
+    const corn = labeled(dish(21, 'Corn', 'Appetizers & Sides', 45, 3, 3), { calcium: 5 })
+    const meal: Meal = {
+      name: 'Lunch',
+      stations: [{ name: 'Grillworks', items: [chicken, corn, kale, sides[1]] }],
+    }
+    const names = plateFor(meal, withShares, NO_RESTRICTIONS, noLikesYet)!.parts.map(
+      (part) => part.item.name,
+    )
+    expect(names).toContain('Kale')
+    expect(names).not.toContain('Corn')
   })
 })

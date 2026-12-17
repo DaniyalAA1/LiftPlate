@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
+import { NotSyncingNote } from './account/NotSyncingNote.tsx'
 import { AccountSection } from './account/AccountSection.tsx'
 import { AccountGate } from './account/AccountScreens.tsx'
 import type { AccountData } from './account/accountData.ts'
@@ -15,7 +16,10 @@ import {
   loadLikes,
   logMeal,
   rateDish,
+  blockDish,
+  unblockDish,
   rateMeal,
+  mergeBlocked,
   saveLikes,
   skipMeal,
   changeMeal,
@@ -26,12 +30,14 @@ import {
 import { MenuScreen } from './MenuScreen.tsx'
 import type { HallDayMenu } from './menuTypes.ts'
 import { ClearProfileSection } from './profile/ClearProfileSection.tsx'
+import type { Backup } from './profile/profileBackup.ts'
 import { clearProfile, loadProfile, saveProfile } from './profile/profileStorage.ts'
 import type { Profile } from './profile/profileTypes.ts'
 import { ProfileScreen } from './profile/ProfileScreen.tsx'
 import { TabBar, type ScreenId } from './TabBar.tsx'
 import {
   addFood,
+  addFoods,
   changeFood,
   loadFoodLog,
   removeFood,
@@ -150,7 +156,7 @@ function App() {
     }
     return {
       data: likesData,
-      model: learnLikes(likesData.ratings),
+      model: learnLikes(likesData.ratings, likesData.blocked, profile?.foodKinds),
       moment: { openedAt, checkedAt, rateNowIds },
       actions: {
         logMeal: (meal) => change((current) => logMeal(current, meal, new Date())),
@@ -162,13 +168,15 @@ function App() {
         skipMeal: (mealId) => change((current) => skipMeal(current, mealId)),
         rateDish: (dishName, rating, date) =>
           change((current) => rateDish(current, dishName, rating, date)),
+        blockDish: (dishName) => change((current) => blockDish(current, dishName)),
+        unblockDish: (dishName) => change((current) => unblockDish(current, dishName)),
         rateNow: (mealId) => {
           setRateNowIds((current) => new Set([...current, mealId]))
           window.scrollTo({ top: 0, behavior: 'smooth' })
         },
       },
     }
-  }, [likesData, openedAt, checkedAt, rateNowIds])
+  }, [likesData, profile?.foodKinds, openedAt, checkedAt, rateNowIds])
 
   const foodLog = useMemo<FoodLogState>(() => {
     function change(updated: FoodEntry[]) {
@@ -182,8 +190,15 @@ function App() {
         change(updated)
         return updated[updated.length - 1]
       },
+      // Saved in one step: adding one at a time would each start from the same old list.
+      addAll: (foods) => {
+        const updated = addFoods(foodEntries, foods, new Date())
+        change(updated)
+        return updated.slice(foodEntries.length)
+      },
       change: (id, food) => change(changeFood(foodEntries, id, food)),
       remove: (id) => change(removeFood(foodEntries, id)),
+      removeAll: (ids) => change(foodEntries.filter((entry) => !ids.includes(entry.id))),
     }
   }, [foodEntries])
 
@@ -235,14 +250,27 @@ function App() {
     saveUsualHallId(hallId)
   }
 
-  function handleRestore(restored: Profile): boolean {
+  function handleRestore({ profile: restored, usualHallId: hallId, blocked }: Backup): boolean {
     const saved = handleSave(restored)
+    if (hallId !== null) handleChooseUsualHall(hallId)
+    if (blocked.length > 0)
+      setLikesData((current) => {
+        const updated = { ...current, blocked: mergeBlocked(current.blocked, blocked) }
+        saveLikes(updated)
+        return updated
+      })
     setRestoreCount((previous) => previous + 1)
     return saved
   }
 
-  const signedIn = account.view.kind === 'signedIn'
-  const showApp = signedIn || account.view.kind === 'guest'
+  function openAccount() {
+    setScreen('profile')
+    window.scrollTo({ top: 0 })
+  }
+
+  const { view } = account
+  const signedIn = view.kind === 'signedIn'
+  const showApp = signedIn || view.kind === 'guest'
   if (!showApp) {
     return (
       <main>
@@ -262,6 +290,9 @@ function App() {
             <AppHeader />
             <UpdateCard ready={updateReady} />
             <InstallCard onInstall={openInstallPrompt} />
+            {view.kind === 'guest' && screen !== 'profile' && (
+              <NotSyncingNote onOpenAccount={openAccount} />
+            )}
             {/* Placed under the title so it can sit there on wide screens; phones pin it to the bottom. */}
             <TabBar current={screen} onChange={setScreen} />
             {/* Both screens stay on the page, so switching back keeps the chosen meal and the form. */}
@@ -300,6 +331,7 @@ function App() {
                 justRestored={restoreCount > 0}
                 savedProfile={profile}
                 onSave={handleSave}
+                usualHallId={usualHallId}
                 onRestore={handleRestore}
               />
               <ClearProfileSection

@@ -11,6 +11,7 @@ import {
   type OwnMaintenance,
   type Profile,
 } from './profileTypes.ts'
+import { LOVABLE_KINDS, SKIPPABLE_KINDS, type FoodKindChoices } from '../likes/foodKinds.ts'
 import { RED_MEAT_LIMITS } from '../plan/redMeat.ts'
 import {
   NO_TREATS,
@@ -71,6 +72,10 @@ function readOwnMaintenance(
   }
 }
 
+function positiveOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+}
+
 function keepKnown<Value>(list: unknown, known: readonly Value[]): Value[] {
   return Array.isArray(list) ? known.filter((value) => list.includes(value)) : []
 }
@@ -114,10 +119,24 @@ export function readStoredProfile(json: string): Profile | null {
       fiberPriority:
         FIBER_PRIORITIES.find((option) => option.value === stored.fiberPriority)?.value ??
         'standard',
+      // Before this question existed, no kinds were loved or skipped.
+      foodKinds: {
+        loved: keepKnown(
+          (stored.foodKinds as Partial<FoodKindChoices> | undefined)?.loved,
+          LOVABLE_KINDS.map((kind) => kind.id),
+        ),
+        skipped: keepKnown(
+          (stored.foodKinds as Partial<FoodKindChoices> | undefined)?.skipped,
+          SKIPPABLE_KINDS.map((kind) => kind.id),
+        ),
+      },
       redMeatLimit:
         RED_MEAT_LIMITS.find((option) => option.value === stored.redMeatLimit)?.value ??
         'guideline',
       sweetTreats: readTreats(stored.sweetTreats),
+      ownProteinGrams: positiveOrNull(stored.ownProteinGrams),
+      ownFatPercent: positiveOrNull(stored.ownFatPercent),
+      goalWeightKg: positiveOrNull(stored.goalWeightKg),
       adjustAfterEating:
         ADJUSTMENT_STYLES.find((option) => option.value === stored.adjustAfterEating)?.value ??
         'partway',
@@ -129,7 +148,14 @@ export function readStoredProfile(json: string): Profile | null {
     } as Profile
     // Run it through the same checks as the form, so a damaged or outdated copy is
     // ignored instead of breaking the screen.
-    const result = readProfileForm(profileToForm(parsed))
+    // The choices that depend on weight and height are left out: one that no longer fits
+    // must not cost the student the whole profile, and calculateTargets holds it in range.
+    const result = readProfileForm({
+      ...profileToForm(parsed),
+      ownProteinGrams: '',
+      ownFatPercent: '',
+      goalWeight: '',
+    })
     return 'profile' in result ? parsed : null
   } catch {
     return null

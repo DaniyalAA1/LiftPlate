@@ -5,27 +5,22 @@ import type { Meal, MealHours, Station } from '../menuTypes.ts'
 import { MEAL_NAMES, type Profile } from '../profile/profileTypes.ts'
 import { useFoodLog } from '../tracker/foodLogContext.ts'
 import { useWorkoutLog } from '../tracker/workoutLogContext.ts'
-import {
-  addNutrients,
-  eatenWithoutMeal,
-  formatAmount,
-  leftText,
-  nutrientRows,
-  mealNutrition,
-  nutrientsOfTotals,
-  type Nutrients,
-} from '../tracker/nutrients.ts'
+import { eatenWithoutMeal, mealNutrition, nutrientsOfTotals } from '../tracker/nutrients.ts'
 import { dayPlan } from '../tracker/dayPlan.ts'
 import { targetsForDay } from '../tracker/workouts.ts'
-import type { Targets } from '../profile/targets.ts'
 import { snackNote } from '../tracker/snacks.ts'
 import type { LineEstimate } from './lineTimes.ts'
 import { platesNow } from './platesNow.ts'
 import { LongLineButtons, MealTimingNote, PlateLines } from './MealTiming.tsx'
 import { totalsOf, type MealBudget, type Plate, type PlateRole } from './plateBuilder.ts'
+import { findHall } from '../diningHalls.ts'
 import { useState } from 'react'
 import { OwnPlate } from './OwnPlate.tsx'
-import { partCalories, whereAndHowMuch } from './plateDisplay.ts'
+import { PlateGoalBars } from './PlateGoalBars.tsx'
+import { budgetBeside, type DayPartner } from './dayPairing.ts'
+import { DayTogether } from './DayTogether.tsx'
+import { PlateNutrients, type DayBefore } from './PlateNutrients.tsx'
+import { partCalories, plateMoreInfo, whereAndHowMuch } from './plateDisplay.ts'
 import {
   BOX_SECTION,
   BOX_SECTION_LABELS,
@@ -33,7 +28,10 @@ import {
   STAFF_SERVED_NOTE,
   staffServedOnly,
 } from './toGo.ts'
+import { mainOf, mealKey } from './weekPlan.ts'
+import { loadWeekPlan } from './weekPlanStorage.ts'
 import { nextTreatNote, treatCalories, type TreatSettings } from './treats.ts'
+import { addMore } from '../tracker/moreNutrients.ts'
 import { RED_MEAT_GRAMS_PER_MEAL, weeklyRedMeatMeals, type RedMeatLimit } from './redMeat.ts'
 
 const ROLE_LABELS: Record<PlateRole, string> = {
@@ -68,26 +66,76 @@ export function Total({
   )
 }
 
-/** A plate's dishes: what each is, how much, where to get it, and its calories. */
-export function PlateParts({ plate, toGo }: { plate: Plate; toGo: boolean }) {
+/** Says a dish left the suggestions, with Undo, after "Not for me". */
+function BlockedNote({ dishName, onUndo }: { dishName: string; onUndo: () => void }) {
+  const likes = useLikes()
   return (
-    <ul className="plate-parts">
-      {plate.parts.map((part) => (
-        <li key={part.role}>
-          <span className="plate-role">{ROLE_LABELS[part.role]}</span>
-          <span className="plate-dish">
-            {part.servings} × {part.item.name}
-          </span>
-          <span className="plate-where">
-            {whereAndHowMuch(part)}
-            {toGo && (
-              <span className="box-section"> · {BOX_SECTION_LABELS[BOX_SECTION[part.role]]}</span>
-            )}
-          </span>
-          <span className="plate-calories">{partCalories(part)}</span>
-        </li>
-      ))}
-    </ul>
+    <p className="blocked-note" role="status">
+      <span className="save-confirmation">{dishName} won't be suggested again.</span>{' '}
+      <button
+        type="button"
+        className="link-button"
+        onClick={() => {
+          likes.actions.unblockDish(dishName)
+          onUndo()
+        }}
+      >
+        Undo
+      </button>
+    </p>
+  )
+}
+
+type PlatePartsProps = {
+  plate: Plate
+  toGo: boolean
+  /**
+   * Called after "Not for me", for a screen whose plate is replaced when a dish leaves it,
+   * so the screen shows the confirmation. Without it, the confirmation shows here.
+   */
+  onBlock?: (dishName: string) => void
+}
+
+/**
+ * A plate's dishes: what each is, how much, where to get it, and its calories, each with a
+ * "Not for me" button that keeps the dish out of suggestions from then on.
+ */
+export function PlateParts({ plate, toGo, onBlock }: PlatePartsProps) {
+  const likes = useLikes()
+  const [justBlocked, setJustBlocked] = useState<string | null>(null)
+  return (
+    <>
+      <ul className="plate-parts">
+        {plate.parts.map((part) => (
+          <li key={part.role}>
+            <span className="plate-role">{ROLE_LABELS[part.role]}</span>
+            <span className="plate-dish">
+              {part.servings} × {part.item.name}
+            </span>
+            <span className="plate-where">
+              {whereAndHowMuch(part)}
+              {toGo && (
+                <span className="box-section"> · {BOX_SECTION_LABELS[BOX_SECTION[part.role]]}</span>
+              )}
+            </span>
+            <span className="plate-calories">{partCalories(part)}</span>
+            <button
+              type="button"
+              className="link-button not-for-me"
+              aria-label={`Not for me: never suggest ${part.item.name}`}
+              onClick={() => {
+                likes.actions.blockDish(part.item.name)
+                if (onBlock) onBlock(part.item.name)
+                else setJustBlocked(part.item.name)
+              }}
+            >
+              Not for me
+            </button>
+          </li>
+        ))}
+      </ul>
+      {justBlocked && <BlockedNote dishName={justBlocked} onUndo={() => setJustBlocked(null)} />}
+    </>
   )
 }
 
@@ -208,6 +256,8 @@ type PlateOptionProps = {
   chosen: boolean
   /** True when another plate was logged, so this one is not offered. */
   otherChosen: boolean
+  /** True when the week plan has this plate's main dish for this meal. */
+  inWeekPlan: boolean
   onEat: (plate: Plate) => void
   onEdit: () => void
   logged: LoggedMeal | null
@@ -217,7 +267,15 @@ type PlateOptionProps = {
   /** The expected line at a station. */
   estimateFor: (station: string) => LineEstimate
   /** Eaten today at other meals and snacks, and the day's targets, for "Your day after". */
-  dayBefore: { eaten: Nutrients; targets: Targets }
+  dayBefore: DayBefore
+  /** After "Not for me": this option is replaced, so the plate card confirms it. */
+  onBlock: (dishName: string) => void
+  /** The other meals' plates this one was planned with today. */
+  partners: DayPartner[]
+  /** What is left of the day for this meal and its partners together. */
+  dayBudget: MealBudget | null
+  /** Calories eaten today so far, plus snacks still set aside. */
+  caloriesBefore: number
 }
 
 /** One of the suggested plates: its dishes, totals, and a button to eat it. */
@@ -229,6 +287,7 @@ function PlateOption({
   redMeatMealsSoFar,
   chosen,
   otherChosen,
+  inWeekPlan,
   onEat,
   onEdit,
   logged,
@@ -236,10 +295,12 @@ function PlateOption({
   toGo,
   estimateFor,
   dayBefore,
+  onBlock,
+  partners,
+  dayBudget,
+  caloriesBefore,
 }: PlateOptionProps) {
   const headingId = `plate-option-${number}`
-  const formatGoal = (amount: number, unit: string, word: string) =>
-    `${word} ${Math.round(amount).toLocaleString('en-US')}${unit}`
   const mainDish = plate.parts.find((part) => part.role === 'main')
   return (
     <article
@@ -249,10 +310,11 @@ function PlateOption({
       <h3 id={headingId}>
         Option {number}
         {number === 1 && <span className="plate-option-tag">Best fit</span>}
+        {inWeekPlan && !chosen && <span className="plate-option-tag">In your week plan</span>}
         {chosen && <span className="plate-option-tag">Your choice</span>}
       </h3>
       {mainDish && <p className="plate-option-main">Built around {mainDish.item.name}</p>}
-      <PlateParts plate={plate} toGo={toGo} />
+      <PlateParts plate={plate} toGo={toGo} onBlock={onBlock} />
       <PlateLines
         stations={[
           ...new Set(
@@ -261,48 +323,27 @@ function PlateOption({
         ]}
         estimateFor={estimateFor}
       />
-      <dl className="target-grid">
-        <Total
-          label="Calories"
-          amount={plate.totals.calories}
-          goal={formatGoal(budget.calories, '', 'of')}
-          unit=""
-        />
-        <Total
-          label="Protein"
-          amount={plate.totals.proteinGrams}
-          goal={formatGoal(budget.proteinGrams, ' g', 'goal')}
-          unit=" g"
-        />
-        <Total
-          label="Carbs"
-          amount={plate.totals.carbGrams}
-          goal={formatGoal(budget.carbGrams, ' g', 'goal')}
-          unit=" g"
-        />
-        <Total
-          label="Fat"
-          amount={plate.totals.fatGrams}
-          goal={formatGoal(budget.fatGrams, ' g', 'goal')}
-          unit=" g"
-        />
-        <Total
-          label="Fiber"
-          amount={plate.totals.fiberGrams}
-          goal={formatGoal(budget.fiberGrams, ' g', 'goal')}
-          unit=" g"
-        />
-      </dl>
-      <p className="hint plate-sodium">
-        Sodium: {Math.round(plate.totals.sodiumMilligrams).toLocaleString('en-US')} mg, aim for this
-        meal under {Math.round(budget.sodiumGoalMilligrams).toLocaleString('en-US')} mg. Sugar{' '}
-        {Math.round(plate.totals.sugarGrams)} g (under {Math.round(budget.sugarLimitGrams)} g),
-        saturated fat {Math.round(totalsOf(plate.parts).saturatedFatGrams)} g (under{' '}
-        {Math.round(budget.saturatedFatLimitGrams)} g).
-      </p>
-      <DayAfterPlate
+      <PlateGoalBars
+        plate={plate}
+        budget={
+          dayBudget && partners.length > 0
+            ? budgetBeside(
+                dayBudget,
+                partners.map((partner) => partner.plate),
+              )
+            : budget
+        }
+      />
+      <DayTogether
+        plate={plate}
+        partners={partners}
+        dayBefore={dayBefore}
+        caloriesBefore={caloriesBefore}
+      />
+      <PlateNutrients
         dayBefore={dayBefore}
         plate={nutrientsOfTotals(totalsOf(plate.parts))}
+        plateMore={plateMoreInfo(plate.parts)}
         mealWord={mealName.toLowerCase()}
       />
       <RedMeatNote
@@ -372,6 +413,8 @@ type SuggestedPlateProps = {
   onSaveProfile: (profile: Profile) => boolean
   /** The hall's short name, for "Find a dish at ISR". */
   hallName: string
+  /** Every meal served today, so this one is planned together with the others. */
+  dayMeals?: Meal[]
   /** How many snacks today's plan leaves room for; the profile's routine when left out. */
   snacksPerDay?: number
   /** When each meal is served today, from the university's hours page. */
@@ -389,6 +432,7 @@ export function SuggestedPlate({
   onOpenProfile,
   onSaveProfile,
   hallName,
+  dayMeals,
   snacksPerDay,
   hours,
   nowMinutes,
@@ -400,6 +444,8 @@ export function SuggestedPlate({
   const [toGoByMeal, setToGoByMeal] = useState<Record<string, boolean>>({})
   // The id of the logged meal being edited, if any.
   const [editingId, setEditingId] = useState<string | null>(null)
+  // The dish last taken out with "Not for me", for its confirmation and Undo.
+  const [justBlocked, setJustBlocked] = useState<string | null>(null)
   if (profile === null) {
     return (
       <section className="plate-card" aria-labelledby="plate-heading">
@@ -432,6 +478,8 @@ export function SuggestedPlate({
     treatsSoFar,
     treatDue,
     treatOnPlate,
+    partners,
+    dayBudget,
   } = platesNow({
     meal,
     selfServeBars,
@@ -443,6 +491,7 @@ export function SuggestedPlate({
     foods: foodLog.entries,
     workouts: workoutLog.entries,
     toGo,
+    dayMeals,
     snacksPerDay,
     hours,
     nowMinutes,
@@ -456,8 +505,14 @@ export function SuggestedPlate({
     foods: foodLog.entries,
     workouts: workoutLog.entries,
   })
-  const dayBefore = {
+  const dayBefore: DayBefore = {
     eaten: eatenWithoutMeal(today.eatenNutrients, loggedHere),
+    eatenMore: addMore([
+      ...today.meals.flatMap((planned) =>
+        planned.status === 'eaten' && planned.mealName !== meal.name ? [planned.meal] : [],
+      ),
+      ...today.foods,
+    ]),
     targets: targetsForDay(profile, workoutLog.entries, menuDate),
   }
   const workoutShare = adjusted.workoutCalories
@@ -471,6 +526,9 @@ export function SuggestedPlate({
   const logged = waitingMealFor(likes.data, menuDate, meal.name)
   const chosenIndex = logged ? plates.findIndex((plate) => isLoggedPlate(plate, logged)) : -1
   const editingMeal = logged !== null && editingId === logged.id ? logged : null
+  const planned = loadWeekPlan(menuDate).planned[mealKey(menuDate, meal.name)]
+  const plannedHall = findHall(planned?.hallId ?? null)?.shortName
+  const plannedHere = plannedHall === hallName
   const startEditing = () => setEditingId(logged?.id ?? null)
   const usuallyEaten = profile.mealsEaten.some((name) => name === meal.name)
   const eat = (plate: Plate) =>
@@ -530,6 +588,11 @@ export function SuggestedPlate({
           plate, mostly as carbs to refuel.
         </p>
       )}
+      {plannedHall && !plannedHere && logged === null && (
+        <p className="hint">
+          Your week plan has {meal.name.toLowerCase()} at {plannedHall} today.
+        </p>
+      )}
       {adjusted.note && <p className="hint adjustment-note">{adjusted.note}</p>}
       {/* The student's own plate, or one logged before the menu changed, matches no option. */}
       {logged && chosenIndex === -1 && (
@@ -558,9 +621,14 @@ export function SuggestedPlate({
               {FRIDGE_NOTE}
             </p>
           )}
+          {justBlocked && (
+            <BlockedNote dishName={justBlocked} onUndo={() => setJustBlocked(null)} />
+          )}
           {plates.map((plate, index) => (
             <PlateOption
-              key={plate.parts.map((part) => part.item.id).join('-')}
+              // Servings too: two plates of the same dishes in different amounts must not
+              // share a key, or a card from the last meal shown stays on screen.
+              key={plate.parts.map((part) => `${part.item.id}x${part.servings}`).join('-')}
               plate={plate}
               number={index + 1}
               budget={budget}
@@ -568,6 +636,7 @@ export function SuggestedPlate({
               redMeatMealsSoFar={redMeatMealsSoFar}
               chosen={index === chosenIndex}
               otherChosen={logged !== null && index !== chosenIndex}
+              inWeekPlan={plannedHere && mainOf(plate) === planned?.main}
               onEat={eat}
               onEdit={startEditing}
               logged={logged}
@@ -575,6 +644,10 @@ export function SuggestedPlate({
               toGo={toGo}
               estimateFor={estimateFor}
               dayBefore={dayBefore}
+              onBlock={setJustBlocked}
+              partners={partners.get(plate) ?? []}
+              dayBudget={dayBudget}
+              caloriesBefore={today.eaten + today.snacksStillPlanned}
             />
           ))}
         </>
@@ -591,42 +664,5 @@ export function SuggestedPlate({
         restrictions={profile.restrictions}
       />
     </section>
-  )
-}
-
-/** Every nutrient for the day if the student eats this plate, against the day's targets. */
-function DayAfterPlate({
-  dayBefore,
-  plate,
-  mealWord,
-}: {
-  dayBefore: { eaten: Nutrients; targets: Targets }
-  plate: Nutrients
-  mealWord: string
-}) {
-  const after = addNutrients(dayBefore.eaten, plate)
-  return (
-    <details className="how-calculated day-after">
-      <summary>Your day after this {mealWord}</summary>
-      <ul className="day-after-list">
-        {nutrientRows(dayBefore.targets).map((row) => (
-          <li
-            key={row.key}
-            className={
-              row.kind !== 'goal' && after[row.key] > row.target ? 'nutrient-over' : undefined
-            }
-          >
-            <span>
-              <strong>{row.label}</strong> {formatAmount(row.key, after[row.key])} of{' '}
-              {formatAmount(row.key, row.target)}
-            </span>
-            <span className="nutrient-left">{leftText(row, after[row.key])}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="hint">
-        Counts everything logged today at other meals and snacks, plus this plate.
-      </p>
-    </details>
   )
 }

@@ -51,6 +51,7 @@ const budget: MealBudget = {
   sodiumGoalMilligrams: 1000,
   sugarLimitGrams: 25,
   saturatedFatLimitGrams: 12,
+  more: {},
 }
 
 const LINES: Record<string, number> = { Grillworks: 20, 'Saporito Pasta': 5 }

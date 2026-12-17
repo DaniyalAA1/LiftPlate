@@ -1,7 +1,9 @@
-import { calculateTargets, FAT_CALORIE_SHARE, type Targets } from './targets.ts'
+import { calculateTargets, type Targets } from './targets.ts'
 import type { Profile } from './profileTypes.ts'
 import { calorieEquation, calorieSteps, calorieSummary } from './calorieSteps.ts'
 import { goalGuidelines, limitGuidelines, rangePosition, type GoalGuideline } from './guidelines.ts'
+import { goalWeightSummary } from './goalWeight.ts'
+import { useCampusDate } from '../useCampusDate.ts'
 import { Buddy } from '../fun/Buddy.tsx'
 
 function formatNumber(value: number): string {
@@ -11,6 +13,10 @@ function formatNumber(value: number): string {
 function proteinExplanation(targets: Targets): string {
   const rule = targets.proteinRule
   const range = `${rule.rangeGramsPerKg.low}–${rule.rangeGramsPerKg.high}`
+  if (targets.proteinIsOwn) {
+    const weight = rule.basis === 'leanMass' ? 'lean mass' : 'body weight'
+    return `Protein: ${targets.proteinGrams} g, your own choice, held inside the ${range} g per kg of ${weight} that research supports for your goal and training.`
+  }
   if (rule.basis === 'leanMass') {
     const source = targets.bodyFatIsEstimated
       ? 'estimated from your height, weight, age, and sex (add your own estimate in your profile for a closer number)'
@@ -86,6 +92,27 @@ function RangeBar({ guideline }: { guideline: GoalGuideline }) {
   )
 }
 
+/** How long the goal weight takes at this pace, and where an event date falls. */
+function GoalWeight({ profile, targets }: { profile: Profile; targets: Targets }) {
+  const today = useCampusDate()
+  const lines = goalWeightSummary(profile, targets, today)
+  if (lines.length === 0) return null
+  return (
+    <section aria-labelledby="goal-weight-heading">
+      <h3 id="goal-weight-heading" className="limits-heading">
+        Getting to your goal
+      </h3>
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      <p className="hint">
+        An estimate from 7,700 calories a kilogram. Real weight loss usually slows as you get
+        lighter, so update your weight in your profile every week or two.
+      </p>
+    </section>
+  )
+}
+
 /** The daily targets worked out from a profile, with how each was calculated. */
 export function TargetsCard({ profile }: { profile: Profile }) {
   const targets = calculateTargets(profile)
@@ -141,6 +168,7 @@ export function TargetsCard({ profile }: { profile: Profile }) {
           {note}
         </p>
       ))}
+      <GoalWeight profile={profile} targets={targets} />
       <CalorieMath profile={profile} targets={targets} />
       <details className="how-calculated">
         <summary>How these were calculated</summary>
@@ -156,20 +184,23 @@ export function TargetsCard({ profile }: { profile: Profile }) {
           </li>
           <li>{proteinExplanation(targets)}</li>
           <li>
-            Fat: {FAT_CALORIE_SHARE * 100}% of calories, the middle of the Dietary Guidelines'
-            20–35% range. Carbs: the calories left after protein and fat, to fuel training.
+            Fat: {targets.fatPercent}% of calories
+            {profile.ownFatPercent ? ', your own choice inside' : ', the middle of'} the Dietary
+            Guidelines' 20–35% range. Carbs: the calories left after protein and fat, to fuel
+            training.
           </li>
           <li>
             Fiber: at least the adequate intake of 38 g for men or 25 g for women, the goal the
             American Heart Association also uses, or 14 g per 1,000 calories if that is more.
           </li>
           <li>
-            Sodium: aim for 1,500 mg, the American Heart Association's ideal, and stay under 2,000
-            mg. Suggested plates aim for each meal's share of 1,500 mg.
+            Sodium: aim for under 2,000 mg, the World Health Organization's goal, and stay under
+            2,300 mg, the Dietary Guidelines' limit (1,500 mg for both with high blood pressure, the
+            American Heart Association's ideal). Suggested plates aim for each meal's share.
           </li>
           <li>
-            Added sugar and saturated fat: under 10% of calories each, from the Dietary Guidelines
-            for Americans.
+            Added sugar: at most 36 g for men or 25 g for women. Saturated fat: about 6% of
+            calories. Both are the American Heart Association's limits.
           </li>
         </ul>
         <p className="hint">

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
+import { LIKES_STORAGE_KEY, NO_LIKES } from '../likes/likesStorage.ts'
 import type { HallDayMenu, MenuItem } from '../menuTypes.ts'
 
 function item(id: number, name: string, traits: string[], category = 'Entrees'): MenuItem {
@@ -223,8 +224,10 @@ describe('Profile', () => {
     expect(screen.getByRole('heading', { name: 'Set up your profile' })).toBeTruthy()
   })
 
-  it('restores a profile from its backup code after the device storage is wiped', async () => {
+  it('restores the profile, usual hall, and never-suggest list after storage is wiped', async () => {
     let copied = ''
+    localStorage.setItem('usual-hall-v1', 'ike')
+    localStorage.setItem(LIKES_STORAGE_KEY, JSON.stringify({ ...NO_LIKES, blocked: ['Vegan Ham'] }))
     vi.stubGlobal('navigator', {
       userAgent: 'test',
       maxTouchPoints: 0,
@@ -251,6 +254,9 @@ describe('Profile', () => {
     expect((screen.getByLabelText('Halal') as HTMLInputElement).checked).toBe(true)
     // Restoring rebuilds the form; the confirmation must survive that.
     expect(screen.getByText(/Profile restored/)).toBeTruthy()
+    expect(localStorage.getItem('usual-hall-v1')).toBe('ike')
+    const neverSuggest = screen.getByRole('region', { name: 'Never suggest' })
+    expect(within(neverSuggest).getByText('Vegan Ham')).toBeTruthy()
   })
 
   it('explains when a pasted backup code cannot be read', () => {

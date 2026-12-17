@@ -18,7 +18,7 @@ import { budgetAfterTreat, chooseTreat, treatIsDue, withTreat } from './treats.t
 
 // How much a fully loved or hated plate moves its score, next to up to about 4 points
 // for nutrition.
-const ENJOYMENT_WEIGHTS: Record<EnjoymentBalance, number> = {
+export const ENJOYMENT_WEIGHTS: Record<EnjoymentBalance, number> = {
   nutrition: 0.5,
   balanced: 1.5,
   enjoyment: 3,
@@ -33,7 +33,11 @@ export type MealPlatesInput = {
   budget: MealBudget
   likesData: LikesData
   likesModel: LikeModel
+  /** Food logged on Today; red meat among it counts toward the week's limit. */
+  foods: { date: string; name: string }[]
   toGo: boolean
+  /** How many plates, each around a different main; three when left out. */
+  count?: number
   /** Expected lines and time left; left out (as on the Whole day) to ignore lines. */
   lines?: LineChoices
 }
@@ -47,13 +51,23 @@ export type MealPlates = {
   treatOnPlate: boolean
 }
 
+/** The dishes eaten in the day's other logged meals, in lowercase. */
+export function dishesEatenToday(likesData: LikesData, date: string, mealName: string): string[] {
+  return likesData.meals
+    .filter((meal) => meal.date === date && meal.mealName !== mealName)
+    .flatMap((meal) => meal.dishes.map((dish) => dish.name.toLowerCase()))
+}
+
 /** The best plates for a meal, best first, with how the week's red meat and treats stand. */
 export function platesForMeal(input: MealPlatesInput): MealPlates {
   const { meal, menuDate, profile, budget, likesData, likesModel, toGo } = input
-  const redMeatMealsSoFar = redMeatMealsInWeek(likesData, weekStart(menuDate), weekStart, {
-    date: menuDate,
-    mealName: meal.name,
-  })
+  const redMeatMealsSoFar = redMeatMealsInWeek(
+    likesData,
+    weekStart(menuDate),
+    weekStart,
+    { date: menuDate, mealName: meal.name },
+    input.foods,
+  )
   const choices = {
     restrictions: profile.restrictions,
     likes: { model: likesModel, enjoymentWeight: ENJOYMENT_WEIGHTS[profile.enjoymentBalance] },
@@ -61,6 +75,7 @@ export function platesForMeal(input: MealPlatesInput): MealPlates {
     toGo,
     fiberWeight: FIBER_WEIGHTS[profile.fiberPriority],
     lines: input.lines,
+    eatenToday: dishesEatenToday(likesData, menuDate, meal.name),
   }
   const treatsSoFar = treatMealsInWeek(likesData, weekStart(menuDate), weekStart, {
     date: menuDate,
@@ -85,13 +100,13 @@ export function platesForMeal(input: MealPlatesInput): MealPlates {
     : null
   // The treat is set aside first; if nothing else fits around it, the plate goes without.
   const platesAroundTreat = treat
-    ? suggestPlates(meal, budgetAfterTreat(budget, treat), choices).map((plate) =>
+    ? suggestPlates(meal, budgetAfterTreat(budget, treat), choices, input.count).map((plate) =>
         withTreat(plate, treat),
       )
     : []
   const treatOnPlate = platesAroundTreat.length > 0
   return {
-    plates: treatOnPlate ? platesAroundTreat : suggestPlates(meal, budget, choices),
+    plates: treatOnPlate ? platesAroundTreat : suggestPlates(meal, budget, choices, input.count),
     redMeatMealsSoFar,
     treatsSoFar,
     treatDue,

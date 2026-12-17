@@ -25,6 +25,10 @@ export type Targets = {
   proteinRangeGrams: { low: number; high: number }
   /** How the protein target was worked out. */
   proteinRule: ProteinRule
+  /** True when the student chose their own protein inside the range. */
+  proteinIsOwn: boolean
+  /** Percent of calories from fat: the student's choice, or 25. */
+  fatPercent: number
   /** Body fat used for lean mass: the student's own estimate, or one from Deurenberg. */
   bodyFatPercent: number
   bodyFatIsEstimated: boolean
@@ -35,7 +39,7 @@ export type Targets = {
   fiberMinimumGrams: number
   /** Carbohydrates: the calories left after protein and fat. */
   carbGrams: number
-  /** Total fat: a fixed share of calories. */
+  /** Total fat: a share of calories. */
   fatGrams: number
   /** What to aim for: the American Heart Association's ideal; less is better. */
   sodiumGoalMilligrams: number
@@ -80,12 +84,13 @@ const GAINING_GOALS: BodyGoal[] = ['buildMuscle', 'gainWeight']
 // Commonly cited floors below which a diet should be medically supervised.
 export const MINIMUM_CALORIES = { male: 1500, female: 1200 }
 const ADULT_AGE = 18
-// American Heart Association: aim for 1,500 mg of sodium a day, its ideal limit. Its
-// upper limit is 2,300 mg; Daniyal chose 2,000 mg as the cap so days stay closer to
-// the ideal. With high blood pressure, 1,500 mg is the cap as well.
-const SODIUM_GOAL_MILLIGRAMS = 1500
-const SODIUM_LIMIT_MILLIGRAMS = 2000
-const HIGH_BLOOD_PRESSURE_SODIUM_LIMIT_MILLIGRAMS = 1500
+// Sodium: aim for the World Health Organization's under 2,000 mg a day, and stay under the
+// Dietary Guidelines' 2,300 mg limit (Daniyal, 2026-12-16: the AHA's 1,500 mg ideal "seems
+// too strict" when protein has to be hit). With high blood pressure, 1,500 mg, the
+// American Heart Association's ideal, is both the aim and the cap.
+const SODIUM_GOAL_MILLIGRAMS = 2000
+const SODIUM_LIMIT_MILLIGRAMS = 2300
+const HIGH_BLOOD_PRESSURE_SODIUM_MILLIGRAMS = 1500
 // Recommended Dietary Allowance of protein during pregnancy (Institute of Medicine).
 const PREGNANCY_PROTEIN_GRAMS_PER_KG = 1.1
 const DIETITIAN_ADVICE =
@@ -193,6 +198,8 @@ const CALORIES_PER_GRAM_CARB = 4
 // Fat is set at 25% of calories, the middle of the Dietary Guidelines' 20–35% range,
 // and carbohydrates fill the rest, leaving room for carbs to fuel training.
 export const FAT_CALORIE_SHARE = 0.25
+// A student may choose their own share, inside the Dietary Guidelines' range.
+export const FAT_PERCENT_RANGE = { low: 20, high: 35 }
 // The Dietary Guidelines' minimum daily carbohydrate (the RDA), for the brain's needs.
 const MINIMUM_CARB_GRAMS = 130
 
@@ -274,6 +281,10 @@ export function deurenbergBodyFatPercent(profile: Profile): number {
   return 1.2 * bodyMassIndex + 0.23 * profile.age - 10.8 * maleTerm - 5.4
 }
 
+function clamp(value: number, range: { low: number; high: number }): number {
+  return Math.min(range.high, Math.max(range.low, value))
+}
+
 function roundToTen(calories: number): number {
   return Math.round(calories / 10) * 10
 }
@@ -325,8 +336,18 @@ export function calculateTargets(profile: Profile): Targets {
   const leanMassKg = profile.weightKg * (1 - bodyFatPercent / 100)
   const protein = proteinRule(profile)
   const proteinBaseKg = protein.basis === 'leanMass' ? leanMassKg : profile.weightKg
-  const proteinGrams = Math.round(proteinBaseKg * protein.gramsPerKg)
-  const fatGrams = Math.round((calories * FAT_CALORIE_SHARE) / CALORIES_PER_GRAM_FAT)
+  const proteinRangeGrams = {
+    low: Math.round(proteinBaseKg * protein.rangeGramsPerKg.low),
+    high: Math.round(proteinBaseKg * protein.rangeGramsPerKg.high),
+  }
+  // Held inside the range, which moves when the student's weight or goal changes later.
+  const proteinGrams = profile.ownProteinGrams
+    ? clamp(profile.ownProteinGrams, proteinRangeGrams)
+    : Math.round(proteinBaseKg * protein.gramsPerKg)
+  const fatPercent = profile.ownFatPercent
+    ? clamp(profile.ownFatPercent, FAT_PERCENT_RANGE)
+    : FAT_CALORIE_SHARE * 100
+  const fatGrams = Math.round((calories * fatPercent) / 100 / CALORIES_PER_GRAM_FAT)
   const carbGrams = Math.max(
     0,
     Math.round(
@@ -354,11 +375,10 @@ export function calculateTargets(profile: Profile): Targets {
     raisedToCalorieFloor,
     calories,
     proteinGrams,
-    proteinRangeGrams: {
-      low: Math.round(proteinBaseKg * protein.rangeGramsPerKg.low),
-      high: Math.round(proteinBaseKg * protein.rangeGramsPerKg.high),
-    },
+    proteinRangeGrams,
     proteinRule: protein,
+    proteinIsOwn: Boolean(profile.ownProteinGrams),
+    fatPercent,
     bodyFatPercent: Math.round(bodyFatPercent * 10) / 10,
     bodyFatIsEstimated,
     leanMassKg: Math.round(leanMassKg * 10) / 10,
@@ -366,9 +386,11 @@ export function calculateTargets(profile: Profile): Targets {
     fiberMinimumGrams: Math.min(FIBER_MINIMUM_GRAMS[profile.sex], fiberGrams),
     carbGrams,
     fatGrams,
-    sodiumGoalMilligrams: SODIUM_GOAL_MILLIGRAMS,
+    sodiumGoalMilligrams: highBloodPressure
+      ? HIGH_BLOOD_PRESSURE_SODIUM_MILLIGRAMS
+      : SODIUM_GOAL_MILLIGRAMS,
     sodiumLimitMilligrams: highBloodPressure
-      ? HIGH_BLOOD_PRESSURE_SODIUM_LIMIT_MILLIGRAMS
+      ? HIGH_BLOOD_PRESSURE_SODIUM_MILLIGRAMS
       : SODIUM_LIMIT_MILLIGRAMS,
     addedSugarLimitGrams: AHA_ADDED_SUGAR_GRAMS[profile.sex],
     saturatedFatLimitGrams: Math.round(

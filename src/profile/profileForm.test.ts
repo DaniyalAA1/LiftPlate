@@ -199,3 +199,44 @@ describe('own maintenance', () => {
     expect(far?.notice).toMatch(/32% above the formula's estimate\. Watches often count more/)
   })
 })
+
+describe('own macros and goal weight', () => {
+  const errorsOf = (changes: Partial<ProfileFormValues>) => {
+    const result = readProfileForm({ ...filledForm, ...changes })
+    return 'errors' in result ? result.errors : {}
+  }
+
+  it('accepts sensible choices and shows them again in the form', () => {
+    const result = readProfileForm({
+      ...filledForm,
+      ownProteinGrams: '175',
+      ownFatPercent: '30',
+      goalWeight: '170',
+    })
+    if (!('profile' in result)) throw new Error('expected a profile')
+    expect(result.profile).toMatchObject({ ownProteinGrams: 175, ownFatPercent: 30 })
+    expect(result.profile.goalWeightKg).toBeCloseTo(77.11, 2)
+    expect(profileToForm(result.profile)).toMatchObject({
+      ownProteinGrams: '175',
+      ownFatPercent: '30',
+      goalWeight: '170',
+    })
+  })
+
+  it('explains choices outside the research ranges', () => {
+    expect(errorsOf({ ownProteinGrams: '400' }).ownProteinGrams).toContain('range research')
+    expect(errorsOf({ ownProteinGrams: 'lots' }).ownProteinGrams).toBeDefined()
+    expect(errorsOf({ ownFatPercent: '5' }).ownFatPercent).toBeDefined()
+  })
+
+  it('does not accept a goal weight below the healthy range for the height', () => {
+    // 5 ft 11 in at a body mass index of 18.5 is about 132.7 lb.
+    expect(errorsOf({ goalWeight: '120' }).goalWeight).toContain('133 pounds')
+    expect(errorsOf({ goalWeight: '133' }).goalWeight).toBeUndefined()
+    expect(errorsOf({ goalWeight: '-5' }).goalWeight).toBeDefined()
+  })
+
+  it('converts the goal weight when the units change', () => {
+    expect(changeUnits({ ...filledForm, goalWeight: '170' }, 'metric').goalWeight).toBe('77.1')
+  })
+})

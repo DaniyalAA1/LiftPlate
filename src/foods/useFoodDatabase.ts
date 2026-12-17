@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { loadFoodDatabase, type FoodDatabase } from './foodDatabase.ts'
+import type { FoodDatabase } from './foodDatabase.ts'
+import { loadFoodDatabase } from './foodDatabaseDownload.ts'
 
 export type FoodDatabaseState = {
   database: FoodDatabase | null

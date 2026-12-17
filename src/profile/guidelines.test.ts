@@ -4,6 +4,7 @@ import type { Profile } from './profileTypes.ts'
 import { NO_RESTRICTIONS } from './restrictions.ts'
 import { calculateTargets } from './targets.ts'
 import { NO_TREATS } from '../plan/treats.ts'
+import { NO_FOOD_KINDS } from '../likes/foodKinds.ts'
 
 // A made-up student: lifting while losing fat slowly, moderately active.
 const student: Profile = {
@@ -29,6 +30,7 @@ const student: Profile = {
   sweetTreats: NO_TREATS,
   adjustAfterEating: 'partway',
   fiberPriority: 'standard',
+  foodKinds: NO_FOOD_KINDS,
   workoutCalories: 'half',
   snacking: { frequency: 'rarely', usual: [], feeling: 'works' },
 }
@@ -96,7 +98,7 @@ describe('limitGuidelines', () => {
   it('sets the limits by the American Heart Association, with the looser guidelines beside them', () => {
     const limits = limitGuidelines(student, calculateTargets(student))
     expect(limits.map((limit) => limit.label)).toEqual(['Sodium', 'Added sugar', 'Saturated fat'])
-    expect(limits[0].guidance).toBe('Aim for 1,500 mg or less.')
+    expect(limits[0].guidance).toBe('Aim for 2,000 mg or less.')
     expect(limits[1].limitText).toBe('36 g')
     expect(limits[1].source).toMatch(/at most 36 g a day for men/)
     expect(limits[1].guidance).toMatch(/Dietary Guidelines allow up to \d+ g/)

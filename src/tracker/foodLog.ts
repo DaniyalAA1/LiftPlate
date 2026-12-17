@@ -122,6 +122,19 @@ export function addFood(entries: FoodEntry[], food: NewFood, now: Date): FoodEnt
   return [...entries, entry]
 }
 
+/** Adds several foods at once, such as everything from yesterday. */
+export function addFoods(entries: FoodEntry[], foods: NewFood[], now: Date): FoodEntry[] {
+  return foods.reduce((current, food) => addFood(current, food, now), entries)
+}
+
+/** A day's foods, ready to be logged again on another day. */
+export function foodsAgain(entries: FoodEntry[], from: string, to: string): NewFood[] {
+  return foodsOn(entries, from).map(({ id: _id, loggedAt: _loggedAt, ...food }) => ({
+    ...food,
+    date: to,
+  }))
+}
+
 /** Changes a food's name or numbers, keeping when it was eaten and whether it was planned. */
 export function changeFood(entries: FoodEntry[], id: string, food: NewFood): FoodEntry[] {
   return entries.map((entry) =>

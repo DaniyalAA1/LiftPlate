@@ -11,10 +11,19 @@ import { MEAL_NAMES, type Profile } from '../profile/profileTypes.ts'
 import { calculateTargets, type Targets } from '../profile/targets.ts'
 import { mealBudgetForDay, mealsOn } from '../tracker/dayPlan.ts'
 import type { FoodEntry } from '../tracker/foodLog.ts'
+import {
+  addNutrients,
+  foodNutrients,
+  NO_NUTRIENTS,
+  nutrientsOfTotals,
+  type Nutrients,
+} from '../tracker/nutrients.ts'
+import { addMore, type MoreInfo } from '../tracker/moreNutrients.ts'
 import { snackAllowance, snackAllowanceProtein, snackKind } from '../tracker/snacks.ts'
 import { targetsForDay, type WorkoutEntry } from '../tracker/workouts.ts'
-import { platesForMeal } from './mealPlates.ts'
-import type { Plate } from './plateBuilder.ts'
+import { dayAheadSlots, pairDay } from './dayPairing.ts'
+import { totalsOf, type Plate } from './plateBuilder.ts'
+import { plateMoreInfo } from './plateDisplay.ts'
 
 // The snack counter goes from none to this many.
 export const MAX_SNACKS_PER_DAY = 6
@@ -28,14 +37,7 @@ export type WholeDayMeal =
   /** The hall does not serve this meal today. */
   | { mealName: string; status: 'notServed' }
 
-export type DayTotals = {
-  calories: number
-  proteinGrams: number
-  carbGrams: number
-  fatGrams: number
-  fiberGrams: number
-  sodiumMilligrams: number
-}
+export type DayTotals = { calories: number } & Nutrients
 
 export type WholeDay = {
   meals: WholeDayMeal[]
@@ -49,6 +51,8 @@ export type WholeDay = {
   /** Calories of everything in today's food log. */
   loggedFoodCalories: number
   totals: DayTotals
+  /** Cholesterol, vitamins, minerals, and the rest, added up the same way, estimates marked. */
+  more: MoreInfo
   targets: Targets
   /**
    * False when part of the day counts only calories (or calories and protein): meals
@@ -81,24 +85,35 @@ export function planWholeDay(input: WholeDayInput): WholeDay {
   const date = menu.date
   const logs = { date, loggedMeals: likesData.meals, foods, workouts }
   const logged = mealsOn(likesData.meals, date)
-  const totals: DayTotals = {
-    calories: 0,
-    proteinGrams: 0,
-    carbGrams: 0,
-    fatGrams: 0,
-    fiberGrams: 0,
-    sodiumMilligrams: 0,
-  }
+  const totals: DayTotals = { calories: 0, ...NO_NUTRIENTS }
+  const addToTotals = (nutrients: Nutrients) =>
+    Object.assign(totals, addNutrients(totals, nutrients))
   let everyNutrientCounted = true
+  // Each meal's, food's, and snack's extra nutrients; added up at the end.
+  const moreParts: MoreInfo[] = []
 
   const mealNames = MEAL_NAMES.filter((name) => profile.mealsEaten.includes(name))
+  // The meals still to come are planned together, so they add up to the day.
+  const paired = pairDay({
+    slots: dayAheadSlots(menu, profile, logged),
+    selfServeBars: menu.selfServeBars,
+    menuDate: date,
+    profile,
+    likesData,
+    likesModel: input.likesModel,
+    foods,
+    logs,
+    snacksPerDay,
+  })
   const meals = mealNames.map((mealName): WholeDayMeal => {
     const eaten = logged.find((meal) => meal.mealName === mealName)
     if (eaten) {
       const { regular } = mealBudgetForDay(profile, mealName, logs, snacksPerDay)
       const calories = eaten.calories ?? regular.calories
       totals.calories += calories
-      everyNutrientCounted = false
+      if (eaten.nutrients) addToTotals(eaten.nutrients)
+      moreParts.push(eaten)
+      if (!eaten.nutrients || eaten.nutrientsIncomplete) everyNutrientCounted = false
       return {
         mealName,
         status: 'eaten',
@@ -106,35 +121,25 @@ export function planWholeDay(input: WholeDayInput): WholeDay {
         dishes: eaten.dishes.map((dish) => dish.name),
       }
     }
-    const meal = menu.meals.find((served) => served.name === mealName)
-    if (!meal) return { mealName, status: 'notServed' }
-    const { adjusted } = mealBudgetForDay(profile, mealName, logs, snacksPerDay)
-    const { plates } = platesForMeal({
-      meal,
-      selfServeBars: menu.selfServeBars,
-      menuDate: date,
-      profile,
-      budget: adjusted.budget,
-      likesData,
-      likesModel: input.likesModel,
-      toGo: profile.toGoMeals.some((name) => name === mealName),
-    })
-    const plate = plates[0]
+    const pairedMeal = paired.find((meal) => meal.mealName === mealName)
+    if (!pairedMeal) return { mealName, status: 'notServed' }
+    const plate = pairedMeal.plates[0]
     if (!plate) return { mealName, status: 'noPlate' }
     totals.calories += plate.totals.calories
-    totals.proteinGrams += plate.totals.proteinGrams
-    totals.carbGrams += plate.totals.carbGrams
-    totals.fatGrams += plate.totals.fatGrams
-    totals.fiberGrams += plate.totals.fiberGrams
-    totals.sodiumMilligrams += plate.totals.sodiumMilligrams
+    addToTotals(nutrientsOfTotals(totalsOf(plate.parts)))
+    moreParts.push(plateMoreInfo(plate.parts))
     return { mealName, status: 'planned', plate }
   })
 
   const todaysFoods = foods.filter((food) => food.date === date)
   const loggedFoodCalories = todaysFoods.reduce((sum, food) => sum + food.calories, 0)
   totals.calories += loggedFoodCalories
-  totals.proteinGrams += todaysFoods.reduce((sum, food) => sum + (food.proteinGrams ?? 0), 0)
-  if (todaysFoods.length > 0) everyNutrientCounted = false
+  for (const food of todaysFoods) {
+    const { nutrients, complete } = foodNutrients(food)
+    addToTotals(nutrients)
+    moreParts.push(food)
+    if (!complete) everyNutrientCounted = false
+  }
 
   // Usual snacks already logged today use up their share of the snack room, worked out as
   // the meal tabs do, before workouts.
@@ -151,6 +156,8 @@ export function planWholeDay(input: WholeDayInput): WholeDay {
   if (snackCalories > 0) {
     totals.calories += snackCalories
     totals.proteinGrams += snackAllowanceProtein(profile.snacking, snackCalories) ?? 0
+    // Snacks to come have no label yet, so the day's vitamins read "at least".
+    moreParts.push({})
     everyNutrientCounted = false
   }
 
@@ -163,6 +170,7 @@ export function planWholeDay(input: WholeDayInput): WholeDay {
     },
     loggedFoodCalories,
     totals,
+    more: addMore(moreParts),
     targets,
     everyNutrientCounted,
   }

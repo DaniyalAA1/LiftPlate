@@ -5,7 +5,8 @@ import type { LoggedMeal } from '../likes/likesStorage.ts'
 import type { MealBudget } from '../plan/plateBuilder.ts'
 import type { MealName } from '../profile/profileTypes.ts'
 import type { FoodEntry } from './foodLog.ts'
-import { foodNutrient, formatAmount, type NutrientKey } from './nutrients.ts'
+import { formatMore, MORE_WITH_DAILY, type MoreKey } from './moreNutrients.ts'
+import { foodNutrient, formatAmount, NUTRIENT_KEYS, type NutrientKey } from './nutrients.ts'
 import { withWorkoutCalories } from './workouts.ts'
 
 export type AdjustmentStyle = 'regular' | 'partway' | 'exact'
@@ -70,6 +71,9 @@ export function scaledBudget(budget: MealBudget, factor: number): MealBudget {
     sodiumGoalMilligrams: budget.sodiumGoalMilligrams * factor,
     sugarLimitGrams: budget.sugarLimitGrams * factor,
     saturatedFatLimitGrams: budget.saturatedFatLimitGrams * factor,
+    more: Object.fromEntries(
+      Object.entries(budget.more).map(([key, amount]) => [key, amount * factor]),
+    ),
   }
 }
 
@@ -83,7 +87,9 @@ const NUTRIENT_CEILING_SHARE = 1.5
 // A nutrient's budget changing by less than this share of its usual amount is not noted.
 const NOTICEABLE_NUTRIENT_SHARE = 0.1
 
-const ADJUSTED_NUTRIENTS: { key: NutrientKey; budgetKey: keyof MealBudget; name: string }[] = [
+type CoreBudgetKey = Exclude<keyof MealBudget, 'more'>
+
+const ADJUSTED_NUTRIENTS: { key: NutrientKey; budgetKey: CoreBudgetKey; name: string }[] = [
   { key: 'proteinGrams', budgetKey: 'proteinGrams', name: 'protein' },
   { key: 'fiberGrams', budgetKey: 'fiberGrams', name: 'fiber' },
   { key: 'sodiumMilligrams', budgetKey: 'sodiumGoalMilligrams', name: 'sodium' },
@@ -91,7 +97,17 @@ const ADJUSTED_NUTRIENTS: { key: NutrientKey; budgetKey: keyof MealBudget; name:
   { key: 'saturatedFatGrams', budgetKey: 'saturatedFatLimitGrams', name: 'saturated fat' },
 ]
 
-type NutrientChange = { name: string; key: NutrientKey; from: number; to: number }
+type NutrientChange = { name: string; key: NutrientKey | MoreKey; from: number; to: number }
+
+// Of the extra nutrients, only these get a line in the plate's note; the rest (vitamins,
+// minerals) still move, but listing two dozen of them would bury the note.
+const NOTED_MORE: MoreKey[] = ['cholesterolMilligrams']
+
+/** A budget amount moved toward what is left of the day, within its floor and ceiling. */
+function movedAmount(usual: number, eatenOffPlan: number, share: number, mealsLeft: number) {
+  const wanted = usual - (share * eatenOffPlan) / mealsLeft
+  return Math.max(usual * NUTRIENT_FLOOR_SHARE, Math.min(wanted, usual * NUTRIENT_CEILING_SHARE))
+}
 
 /**
  * Moves protein, fiber, and the limits toward what is left of the day, by the same share
@@ -107,8 +123,9 @@ function nutrientAdjusted(
   foods: FoodEntry[],
   share: number,
 ): { budget: MealBudget; changes: NutrientChange[] } {
-  const adjusted = { ...budget }
+  const adjusted = { ...budget, more: { ...budget.more } }
   const changes: NutrientChange[] = []
+  const counted = foods.filter((food) => food.usualSnack !== true)
   for (const { key, budgetKey, name } of ADJUSTED_NUTRIENTS) {
     const usual = regular[budgetKey]
     if (usual <= 0) continue
@@ -116,20 +133,41 @@ function nutrientAdjusted(
       (sum, meal) => sum + (meal.nutrients ? meal.nutrients[key] : usual),
       0,
     )
-    const fromFoods = foods
-      .filter((food) => food.usualSnack !== true)
-      .reduce((sum, food) => sum + (foodNutrient(food, key) ?? 0), 0)
-    const offPlan = fromMeals + fromFoods - usualMealsLogged * usual
-    const wanted = usual - (share * offPlan) / mealsLeft
-    const amount = Math.max(
-      usual * NUTRIENT_FLOOR_SHARE,
-      Math.min(wanted, usual * NUTRIENT_CEILING_SHARE),
+    const fromFoods = counted.reduce((sum, food) => sum + (foodNutrient(food, key) ?? 0), 0)
+    const amount = movedAmount(
+      usual,
+      fromMeals + fromFoods - usualMealsLogged * usual,
+      share,
+      mealsLeft,
     )
     adjusted[budgetKey] = amount
     if (Math.abs(amount - usual) >= usual * NOTICEABLE_NUTRIENT_SHARE)
       changes.push({ name, key, from: usual, to: amount })
   }
+  // Cholesterol, vitamins, and minerals the same way. A meal whose dishes do not list one
+  // counts as its usual share; a food counts only what it lists.
+  for (const { key, label } of MORE_WITH_DAILY) {
+    const usual = regular.more[key]
+    if (usual === undefined || usual <= 0) continue
+    const fromMeals = otherMeals.reduce((sum, meal) => sum + (meal.more?.[key] ?? usual), 0)
+    const fromFoods = counted.reduce((sum, food) => sum + (food.more?.[key] ?? 0), 0)
+    const amount = movedAmount(
+      usual,
+      fromMeals + fromFoods - usualMealsLogged * usual,
+      share,
+      mealsLeft,
+    )
+    adjusted.more[key] = amount
+    if (NOTED_MORE.includes(key) && Math.abs(amount - usual) >= usual * NOTICEABLE_NUTRIENT_SHARE)
+      changes.push({ name: label.toLowerCase(), key, from: usual, to: amount })
+  }
   return { budget: adjusted, changes }
+}
+
+function amountText(key: NutrientKey | MoreKey, amount: number): string {
+  return (NUTRIENT_KEYS as readonly string[]).includes(key)
+    ? formatAmount(key as NutrientKey, amount)
+    : formatMore(key as MoreKey, amount)
 }
 
 /** "It aims for 62 g protein instead of 84 g and at most 420 mg sodium instead of 750 mg." */
@@ -137,7 +175,7 @@ function nutrientNote(changes: NutrientChange[]): string | null {
   if (changes.length === 0) return null
   const parts = changes.map((change) => {
     const limit = change.key !== 'proteinGrams' && change.key !== 'fiberGrams'
-    return `${limit ? 'at most ' : ''}${formatAmount(change.key, change.to)} ${change.name} instead of ${formatAmount(change.key, change.from)}`
+    return `${limit ? 'at most ' : ''}${amountText(change.key, change.to)} ${change.name} instead of ${amountText(change.key, change.from)}`
   })
   return `For what you've eaten so far, it aims for ${parts.join(', ')}.`
 }

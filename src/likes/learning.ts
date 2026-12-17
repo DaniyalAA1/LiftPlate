@@ -6,6 +6,8 @@
 // as they add up. One rating moves it only part of the way, so a single bad night
 // does not bury a dish; several consistent ratings move it nearly all the way.
 
+import { lovedKindsOf, NO_FOOD_KINDS, skippedKindOf, type FoodKindChoices } from './foodKinds.ts'
+
 /** One rating the student gave a dish after eating it. */
 export type DishRating = {
   dishName: string
@@ -21,8 +23,11 @@ export type LikePrediction = {
   /** The student's latest rating of this dish is 0, so it is not suggested. */
   hated: boolean
   /** Where the prediction came from, for showing on the menu. */
-  basis: 'rated' | 'similar' | 'none'
-  /** For "rated": how many ratings; for "similar": the liked or disliked words. */
+  basis: 'rated' | 'loved' | 'similar' | 'none'
+  /**
+   * For "rated": how many ratings; for "loved": the loved kinds it is, such as "Chicken";
+   * for "similar": the liked or disliked words.
+   */
   detail: string
 }
 
@@ -86,9 +91,25 @@ function shrunkAverage(ratings: number[], priorWeight: number): number {
 export type LikeModel = {
   dishRatings: Map<string, number[]>
   wordRatings: Map<string, number[]>
+  /** Dishes the student said never to suggest, by normalized name. */
+  blocked: Set<string>
+  /** Kinds of food the student loves, and kinds never to suggest, from the profile. */
+  kinds: FoodKindChoices
 }
 
-export function learnLikes(ratings: DishRating[]): LikeModel {
+// An unrated dish of a kind the student loves starts here: liked, though short of a dish
+// they rated highly, so their own ratings still lead.
+export const LOVED_LIKE = 7
+
+/**
+ * Learns from the ratings. Blocked dishes are kept apart from ratings on purpose: saying
+ * "not for me" about Vegan Ground Beef should not teach the app to dislike real beef.
+ */
+export function learnLikes(
+  ratings: DishRating[],
+  blockedDishes: string[] = [],
+  kinds: FoodKindChoices = NO_FOOD_KINDS,
+): LikeModel {
   const dishRatings = new Map<string, number[]>()
   const wordRatings = new Map<string, number[]>()
   for (const { dishName, rating } of ratings) {
@@ -98,11 +119,21 @@ export function learnLikes(ratings: DishRating[]): LikeModel {
       wordRatings.set(word, [...(wordRatings.get(word) ?? []), rating])
     }
   }
-  return { dishRatings, wordRatings }
+  return {
+    dishRatings,
+    wordRatings,
+    blocked: new Set(blockedDishes.map(normalizeDishName)),
+    kinds,
+  }
+}
+
+/** Whether the student put this dish on their never-suggest list. */
+export function isBlocked(model: LikeModel, dishName: string): boolean {
+  return model.blocked.has(normalizeDishName(dishName))
 }
 
 /** Predicts how much the student will like a dish, from 0 to 10. */
-export function predictLike(model: LikeModel, dishName: string): LikePrediction {
+export function predictLike(model: LikeModel, dishName: string, category?: string): LikePrediction {
   const own = model.dishRatings.get(normalizeDishName(dishName))
   if (own && own.length > 0) {
     const plural = own.length === 1 ? 'rating' : 'ratings'
@@ -115,6 +146,16 @@ export function predictLike(model: LikeModel, dishName: string): LikePrediction 
     }
   }
 
+  const fromWords = predictFromWords(model, dishName)
+  const loved = lovedKindsOf(model.kinds, { name: dishName, category })
+  if (loved.length > 0 && fromWords.score < LOVED_LIKE) {
+    return { score: LOVED_LIKE, hated: false, basis: 'loved', detail: loved.join(', ') }
+  }
+  return fromWords
+}
+
+/** A dish's predicted like from the words it shares with rated dishes. */
+function predictFromWords(model: LikeModel, dishName: string): LikePrediction {
   const known = tasteWords(dishName)
     .map((word) => ({ word, ratings: model.wordRatings.get(word) }))
     .filter((entry): entry is { word: string; ratings: number[] } => entry.ratings !== undefined)
@@ -134,8 +175,13 @@ export function predictLike(model: LikeModel, dishName: string): LikePrediction 
   }
 }
 
-/** Whether a dish should be left out of suggestions: hated, or rated low again and again. */
+/**
+ * Whether a dish should be left out of suggestions: on the never-suggest list, a kind the
+ * student skips, hated, or rated low again and again.
+ */
 export function isUnwanted(model: LikeModel, dishName: string): boolean {
+  if (isBlocked(model, dishName)) return true
+  if (skippedKindOf(model.kinds, { name: dishName }) !== null) return true
   const own = model.dishRatings.get(normalizeDishName(dishName)) ?? []
   if (own.length > 0 && own[own.length - 1] === 0) return true
   const average = own.reduce((sum, rating) => sum + rating, 0) / own.length

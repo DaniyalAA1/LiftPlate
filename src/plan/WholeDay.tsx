@@ -5,7 +5,13 @@ import type { Profile } from '../profile/profileTypes.ts'
 import { useFoodLog } from '../tracker/foodLogContext.ts'
 import { snackKind } from '../tracker/snacks.ts'
 import { useWorkoutLog } from '../tracker/workoutLogContext.ts'
+import { MoreNutrientList } from '../tracker/FoodLabel.tsx'
+import { MORE_LIST } from '../tracker/moreNutrients.ts'
 import { PlateParts, Total } from './SuggestedPlate.tsx'
+
+const CHOLESTEROL_LIMIT = MORE_LIST.find(
+  (nutrient) => nutrient.key === 'cholesterolMilligrams',
+)!.daily!
 import { MAX_SNACKS_PER_DAY, planWholeDay, type WholeDay, type WholeDayMeal } from './wholeDay.ts'
 
 // Closer than this to the day's target counts as on target.
@@ -135,12 +141,14 @@ export function WholeDayPlan({
     snacksPerDay,
   })
   const { totals, targets } = day
+  const cholesterol = day.more.more?.cholesterolMilligrams
   return (
     <section className="plate-card" aria-labelledby="whole-day-heading">
       <Buddy kind="burger" />
       <h2 id="whole-day-heading">Your whole day</h2>
       <p className="hint">
-        The best plate for each meal you eat at {menu.hall} today, plus your snacks, added up.
+        Your meals at {menu.hall} today, planned together so the day stays under each limit and
+        comes as close to your goals as the menu allows, plus your snacks.
       </p>
       {day.meals.map((meal) => (
         <MealRow key={meal.mealName} meal={meal} onOpenMeal={onOpenMeal} />
@@ -190,11 +198,40 @@ export function WholeDayPlan({
           goal={`aim under ${formatNumber(targets.sodiumGoalMilligrams)} mg`}
           unit=" mg"
         />
+        <Total
+          label="Sugar"
+          amount={totals.sugarGrams}
+          goal={`under ${formatNumber(targets.addedSugarLimitGrams)} g`}
+          unit=" g"
+        />
+        <Total
+          label="Sat. fat"
+          amount={totals.saturatedFatGrams}
+          goal={`under ${formatNumber(targets.saturatedFatLimitGrams)} g`}
+          unit=" g"
+        />
+        {cholesterol !== undefined && (
+          <Total
+            label="Cholesterol"
+            amount={cholesterol}
+            goal={`under ${formatNumber(CHOLESTEROL_LIMIT)} mg`}
+            unit=" mg"
+          />
+        )}
       </dl>
+      {day.more.more && (
+        <details className="how-calculated full-label">
+          <summary>Every vitamin and mineral for the day</summary>
+          <MoreNutrientList info={day.more} />
+          <p className="hint">
+            Compared with the FDA’s daily amounts for adults (the NIH’s for omega-3).
+          </p>
+        </details>
+      )}
       {!day.everyNutrientCounted && (
         <p className="hint">
-          Snacks, logged foods, and meals already eaten add their calories (and protein when known),
-          so the other numbers count only the plates still to come.
+          Snacks still to come, and anything logged without its full label, add only their calories
+          and the protein that is known, so the other numbers may be a little low.
         </p>
       )}
       <p className="hint">

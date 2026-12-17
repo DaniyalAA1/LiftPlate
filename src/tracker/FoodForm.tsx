@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { askEstimate, estimatedFood } from '../foods/askEstimate.ts'
 import { CORE_KEYS } from '../foods/foodAmounts.ts'
-import { completeFood, fillFromSimilar, loadFoodDatabase } from '../foods/foodDatabase.ts'
+import { fillFromSimilar } from '../foods/foodDatabase.ts'
+import { completeFood, loadFoodDatabase } from '../foods/foodDatabaseDownload.ts'
 import { foundFoodEntry } from '../foods/foundFood.ts'
 import {
   foodFormValues,

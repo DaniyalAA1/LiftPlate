@@ -1,3 +1,5 @@
+import type { MoreInfo } from '../tracker/moreNutrients.ts'
+import { mealNutrition } from '../tracker/nutrients.ts'
 import type { PlatePart } from './plateBuilder.ts'
 
 // Serving sizes that only say "one piece", so the count on the dish line says it all.
@@ -22,4 +24,16 @@ export function whereAndHowMuch(part: PlatePart): string {
   if (part.servings === 1) return `${part.stationName} · ${size}`
   if (SAYS_EACH.test(size)) return `${part.stationName} · ${size} per serving`
   return `${part.stationName} · ${size} each`
+}
+
+/** A plate's vitamins, minerals, and the rest, with estimates and gaps marked. */
+export function plateMoreInfo(parts: PlatePart[]): MoreInfo {
+  const {
+    nutrients: _main,
+    nutrientsIncomplete: _incomplete,
+    ...more
+  } = mealNutrition(
+    parts.map((part) => ({ nutrition: part.item.nutrition!, servings: part.servings })),
+  )
+  return more
 }

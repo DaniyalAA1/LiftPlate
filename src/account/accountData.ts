@@ -5,6 +5,7 @@ import { findHall, loadUsualHallId, saveUsualHallId, USUAL_HALL_KEY } from '../d
 import {
   LIKES_STORAGE_KEY,
   loadLikes,
+  mergeBlocked,
   NO_LIKES,
   readLikes,
   saveLikes,
@@ -78,6 +79,7 @@ export function hasAnyData(data: AccountData): boolean {
     data.usualHallId !== null ||
     data.likes.meals.length > 0 ||
     data.likes.ratings.length > 0 ||
+    data.likes.blocked.length > 0 ||
     data.foodLog.length > 0 ||
     data.workouts.length > 0 ||
     data.trainingPlan !== null ||
@@ -107,7 +109,7 @@ function newItems<Item>(current: Item[], added: Item[], sameItem: (a: Item, b: I
 
 /**
  * This device's data moved into an account: its profile, usual hall, and training plan are
- * used, and its meals, ratings, food, and workouts (logged and saved) are added to the account's, so no
+ * used, and its meals, ratings, never-suggest dishes, food, and workouts (logged and saved) are added to the account's, so no
  * history is lost.
  */
 export function mergeDeviceIntoAccount(device: AccountData, account: AccountData): AccountData {
@@ -123,6 +125,7 @@ export function mergeDeviceIntoAccount(device: AccountData, account: AccountData
         ...account.likes.ratings,
         ...newItems(account.likes.ratings, device.likes.ratings, sameRating),
       ],
+      blocked: mergeBlocked(account.likes.blocked, device.likes.blocked),
     },
     foodLog: [...account.foodLog, ...newItems(account.foodLog, device.foodLog, sameId)],
     workouts: [...account.workouts, ...newItems(account.workouts, device.workouts, sameId)],

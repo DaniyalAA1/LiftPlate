@@ -1,3 +1,4 @@
+import type { FoodKindChoices } from '../likes/foodKinds.ts'
 import type { RedMeatLimit } from '../plan/redMeat.ts'
 import type { TreatSettings } from '../plan/treats.ts'
 import type { AdjustmentStyle } from '../tracker/mealAdjustment.ts'
@@ -66,6 +67,12 @@ export type Profile = {
   bodyGoal: BodyGoal
   /** How fast to lose or gain weight. Zero for goals that do not use a pace. */
   paceKgPerWeek: number
+  /** Protein a day the student chose, inside the research range; missing or null to use the rule. */
+  ownProteinGrams?: number | null
+  /** Percent of calories from fat the student chose, 20 to 35; missing or null for 25. */
+  ownFatPercent?: number | null
+  /** The weight the student is working toward, if they gave one. */
+  goalWeightKg?: number | null
   trainingFocus: TrainingFocus
   /** A race, tournament, or meet to prepare for, as YYYY-MM-DD, if there is one. */
   eventDate: string | null
@@ -81,6 +88,8 @@ export type Profile = {
   enjoymentBalance: EnjoymentBalance
   /** "high" raises the fiber goal and makes fiber count more when building a plate. */
   fiberPriority: FiberPriority
+  /** Kinds of food the student loves, and kinds never to suggest. */
+  foodKinds: FoodKindChoices
   redMeatLimit: RedMeatLimit
   sweetTreats: TreatSettings
   /** How much later meals change when the student eats more or less than planned. */

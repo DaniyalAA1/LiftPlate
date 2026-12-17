@@ -62,6 +62,7 @@ const budget: MealBudget = {
   sodiumGoalMilligrams: 1150,
   sugarLimitGrams: 30,
   saturatedFatLimitGrams: 14,
+  more: {},
 }
 
 function platesFor(toGo: boolean) {

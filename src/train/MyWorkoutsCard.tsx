@@ -55,7 +55,10 @@ export function MyWorkoutsCard({
     )
 
   return (
-    <section className="today-card train-card my-workouts" aria-labelledby="my-workouts-heading">
+    <section
+      className="today-card train-card bold-card my-workouts"
+      aria-labelledby="my-workouts-heading"
+    >
       <h2 id="my-workouts-heading">My workouts</h2>
       {saveFailed && <SaveProblem />}
       {saved && !saveFailed && (

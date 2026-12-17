@@ -94,6 +94,42 @@ test('a suggested plate logs with one tap, and every tab fits the screen', async
   await expect(page.getByText('· eaten')).toBeVisible()
 })
 
+test("yesterday's food copies in one tap, and Undo takes all of it back", async ({ page }) => {
+  const snack = (name: string, calories: number) => ({
+    id: `2026-12-13-${name}`,
+    date: '2026-12-13',
+    name,
+    calories,
+    proteinGrams: 10,
+    carbGrams: 20,
+    fatGrams: 5,
+    loggedAt: '2026-12-13T20:00:00Z',
+  })
+  const phone = await openOnPhone(page, {
+    at: MONDAY_DINNER,
+    saved: { 'food-log-v1': [snack('Yogurt', 150), snack('Protein bar', 200)] },
+  })
+  await openTab(page, 'Today')
+  const eaten = page.getByRole('progressbar', { name: 'Calories eaten today' })
+  await page.getByRole('button', { name: 'Copy yesterday’s food (2 items, 350 cal)' }).click()
+  await expect(eaten).toHaveAttribute('aria-valuenow', '350')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(eaten).toHaveAttribute('aria-valuenow', '0')
+  await phone.expectHealthy()
+})
+
+test('a goal weight shows how long it takes, and bad numbers are explained', async ({ page }) => {
+  const phone = await openOnPhone(page, { at: MONDAY_DINNER })
+  await openTab(page, 'Profile')
+  await page.getByLabel('Goal weight', { exact: true }).fill('60')
+  await page.getByRole('button', { name: /^Save/ }).click()
+  await expect(page.getByText('is below the healthy range')).toBeVisible()
+  await page.getByLabel('Goal weight', { exact: true }).fill('170')
+  await page.getByRole('button', { name: /^Save/ }).click()
+  await expect(page.getByText('to go to 170 lb')).toBeVisible()
+  await phone.expectHealthy()
+})
+
 test('a dinner saved with only calories gets its dishes and nutrition', async ({ page }) => {
   const phone = await openOnPhone(page, {
     at: MONDAY_DINNER,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { NewFood } from '../tracker/foodLog.ts'
 import type { Meal, MenuItem } from '../menuTypes.ts'
 import {
   addPick,
@@ -95,6 +96,12 @@ describe('own plate', () => {
     expect(loggedDishes(picks)).toEqual([
       { name: 'Pepperoni Pizza', stationName: 'Saporito', meat: 'processed', servings: 2 },
     ])
+  })
+
+  it('notes red meat in a meal typed in from outside the hall, for the weekly count', () => {
+    const steak = { name: 'Chipotle steak bowl', calories: 800, proteinGrams: 45 } as NewFood
+    const tofu = { name: 'Chipotle sofritas bowl', calories: 700, proteinGrams: 25 } as NewFood
+    expect(loggedDishes([], [steak, tofu]).map((dish) => dish.meat)).toEqual(['red', null])
   })
 })
 

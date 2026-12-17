@@ -14,6 +14,7 @@ const regular: MealBudget = {
   sodiumGoalMilligrams: 1150,
   sugarLimitGrams: 25,
   saturatedFatLimitGrams: 12,
+  more: {},
 }
 const date = '2026-10-29'
 
@@ -76,6 +77,29 @@ describe('adjustedMealBudget', () => {
     expect(result.budget.carbGrams).toBeCloseTo(90)
     expect(result.budget.proteinGrams).toBe(90)
     expect(result.note).toContain('about 300 more calories than planned')
+  })
+
+  it('aims dinner at the cholesterol and calcium left after lunch, and says so for cholesterol', () => {
+    const withShares = { ...regular, more: { cholesterolMilligrams: 150, calciumMilligrams: 650 } }
+    const eggLunch = {
+      ...lunch(1200),
+      more: { cholesterolMilligrams: 250, calciumMilligrams: 650 },
+    }
+    const result = adjustedMealBudget({
+      regular: withShares,
+      dailyCalories: 2400,
+      mealsEaten: ['Lunch', 'Dinner'],
+      mealName: 'Dinner',
+      date,
+      loggedMeals: [eggLunch],
+      foods: [],
+      style: 'exact',
+      snackAllowance: 0,
+    })
+    // 300 mg a day less the 250 at lunch is 50, but never below half the usual 150.
+    expect(result.budget.more.cholesterolMilligrams).toBe(75)
+    expect(result.budget.more.calciumMilligrams).toBe(650)
+    expect(result.note).toContain('at most 75 mg cholesterol instead of 150 mg')
   })
 
   it('aims dinner at the sodium left after a salty lunch, by the share the profile sets', () => {

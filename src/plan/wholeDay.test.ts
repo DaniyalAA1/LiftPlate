@@ -105,6 +105,40 @@ describe('the whole day plan', () => {
     const dinner = day.meals[1]
     if (dinner.status !== 'planned') throw new Error('dinner should be planned')
     expect(day.totals.calories).toBeCloseTo(900 + dinner.plate.totals.calories)
+    expect(day.everyNutrientCounted).toBe(false)
+  })
+
+  it("adds a logged meal's saved nutrients to the day, not just its calories", () => {
+    const nutrients = {
+      proteinGrams: 60,
+      carbGrams: 70,
+      fatGrams: 25,
+      fiberGrams: 12,
+      sugarGrams: 9,
+      saturatedFatGrams: 6,
+      sodiumMilligrams: 700,
+    }
+    const day = plan(0, testProfile, {
+      likesData: { ...NO_LIKES, meals: [{ ...loggedMeal('Lunch', 900), nutrients }] },
+    })
+    const dinner = day.meals[1]
+    if (dinner.status !== 'planned') throw new Error('dinner should be planned')
+    expect(day.totals.fiberGrams).toBeCloseTo(12 + dinner.plate.totals.fiberGrams, 0)
+    expect(day.totals.sodiumMilligrams).toBeCloseTo(700 + dinner.plate.totals.sodiumMilligrams, -1)
+    expect(day.everyNutrientCounted).toBe(true)
+  })
+
+  it("adds up the day's cholesterol and vitamins from lunch eaten and dinner planned", () => {
+    const eggLunch = {
+      ...loggedMeal('Lunch', 900),
+      more: { cholesterolMilligrams: 250, vitaminCMilligrams: 20 },
+      moreEstimated: ['vitaminCMilligrams' as const],
+    }
+    const day = plan(0, testProfile, { likesData: { ...NO_LIKES, meals: [eggLunch] } })
+    // Dinner's dishes list neither, so the day is at least lunch's, and says so.
+    expect(day.more.more).toEqual({ cholesterolMilligrams: 250, vitaminCMilligrams: 20 })
+    expect(day.more.moreMissing).toEqual(['cholesterolMilligrams', 'vitaminCMilligrams'])
+    expect(day.more.moreEstimated).toEqual(['vitaminCMilligrams'])
   })
 
   it('counts logged foods and usual snacks already eaten', () => {

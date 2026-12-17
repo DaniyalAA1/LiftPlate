@@ -75,8 +75,8 @@ describe('the meal Clark is told about', () => {
     expect(text).toContain('Grillworks, line about 20 min')
     expect(text).toContain('Salad bar here (names only): Lettuce')
     expect(text).not.toContain('Shrimp Stir Fry')
-    // This small menu has no plate near the calorie share, and Clark is told so.
-    expect(text).toContain('The Menu tab has no suggested plate for Lunch that fits')
+    // Clark is told the Menu tab's plates, the same ones on screen.
+    expect(text).toContain("The Menu tab's suggested plates for Lunch, best fit first:")
   })
 
   it('marks dishes that break a restriction', () => {

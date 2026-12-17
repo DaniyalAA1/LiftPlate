@@ -103,6 +103,17 @@ const NOT_RED_WORDS = [
   'shrimp',
 ]
 
+const MEAT_STAND_IN_WORDS = [
+  'plant',
+  'plant-based',
+  'vegan',
+  'veggie',
+  'vegetarian',
+  'meatless',
+  'impossible',
+  'beyond',
+]
+
 function hasWord(name: string, words: string[]): boolean {
   return words.some((word) => new RegExp(`\\b${word}\\b`).test(name))
 }
@@ -112,12 +123,9 @@ export function meatKind(item: Pick<MenuItem, 'name' | 'traits'>): MeatKind | nu
   if (item.traits.includes('Vegetarian') || item.traits.includes('Vegan')) return null
   const name = item.name.toLowerCase()
   const meatFreeName = hasWord(name, NOT_RED_WORDS)
-  if (
-    hasWord(name, PROCESSED_WORDS) &&
-    !hasWord(name, ['plant', 'vegan', 'veggie', 'impossible', 'beyond'])
-  ) {
-    return 'processed'
-  }
+  // Foods typed in from outside the hall have no tags, so a stand-in says so by name.
+  if (hasWord(name, MEAT_STAND_IN_WORDS)) return null
+  if (hasWord(name, PROCESSED_WORDS)) return 'processed'
   if (item.traits.includes('Pork')) return 'red'
   if (hasWord(name, RED_WORDS) && !meatFreeName) return 'red'
   return null
@@ -156,4 +164,9 @@ export function weekStart(date: string): string {
   const daysSinceMonday = (utc.getUTCDay() + 6) % 7
   utc.setUTCDate(utc.getUTCDate() - daysSinceMonday)
   return utc.toISOString().slice(0, 10)
+}
+
+/** Whether a food logged by name, from outside the hall, is red or processed meat. */
+export function loggedFoodIsRedMeat(food: { name: string }): boolean {
+  return meatKind({ name: food.name, traits: [] }) !== null
 }

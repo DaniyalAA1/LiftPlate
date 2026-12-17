@@ -4,6 +4,7 @@ import type { Profile } from './profileTypes.ts'
 import { NO_RESTRICTIONS } from './restrictions.ts'
 import { calculateTargets } from './targets.ts'
 import { NO_TREATS } from '../plan/treats.ts'
+import { NO_FOOD_KINDS } from '../likes/foodKinds.ts'
 
 const student: Profile = {
   units: 'imperial',
@@ -29,6 +30,7 @@ const student: Profile = {
   sweetTreats: NO_TREATS,
   adjustAfterEating: 'partway',
   fiberPriority: 'standard',
+  foodKinds: NO_FOOD_KINDS,
   workoutCalories: 'half',
   snacking: { frequency: 'rarely', usual: [], feeling: 'works' },
 }

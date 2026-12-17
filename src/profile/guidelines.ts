@@ -163,7 +163,8 @@ export function limitGuidelines(profile: Profile, targets: Targets): LimitGuidel
       label: 'Sodium',
       limitText: `${formatNumber(targets.sodiumLimitMilligrams)} mg`,
       guidance: `Aim for ${formatNumber(targets.sodiumGoalMilligrams)} mg or less.`,
-      source: 'American Heart Association: 1,500 mg is ideal. Dietary Guidelines: under 2,300 mg.',
+      source:
+        'World Health Organization: under 2,000 mg. Dietary Guidelines: under 2,300 mg. American Heart Association: 1,500 mg is ideal.',
     },
     {
       label: 'Added sugar',

@@ -1,6 +1,7 @@
 // The nutrients the app keeps for everything eaten (besides calories), so the Today tab can
 // show each meal's numbers and what is left of the day, and later meals can aim at it.
 
+import { sugarTowardLimit } from '../foods/addedSugar.ts'
 import type { LikesData, LoggedDish, LoggedMeal } from '../likes/likesStorage.ts'
 import type { HallDayMenu, MenuItem, Nutrition } from '../menuTypes.ts'
 import type { Targets } from '../profile/targets.ts'
@@ -118,7 +119,7 @@ function dishNutrients(nutrition: Nutrition, servings: number): Record<NutrientK
     carbGrams: amount(nutrition.carbGrams),
     fatGrams: amount(nutrition.totalFatGrams),
     fiberGrams: amount(nutrition.fiberGrams),
-    sugarGrams: amount(nutrition.sugarGrams),
+    sugarGrams: amount(sugarTowardLimit(nutrition)),
     saturatedFatGrams: amount(nutrition.saturatedFatGrams),
     sodiumMilligrams: amount(nutrition.sodiumMilligrams),
   }
@@ -158,7 +159,9 @@ export function mealNutrition(
     ...(complete ? {} : { nutrientsIncomplete: true }),
     ...addMore([
       ...dishes.map(({ nutrition, servings }) =>
-        nutrition.more ? { more: scaleMore(nutrition.more, servings) } : {},
+        nutrition.more
+          ? { more: scaleMore(nutrition.more, servings), moreEstimated: nutrition.moreEstimated }
+          : {},
       ),
       ...foods,
     ]),
@@ -271,9 +274,8 @@ const SHORT_LABELS: Record<NutrientKey, string> = {
 }
 
 export function formatAmount(key: NutrientKey, amount: number): string {
-  return key === 'sodiumMilligrams'
-    ? `${Math.round(amount).toLocaleString('en-US')} mg`
-    : `${Math.round(amount)} g`
+  const rounded = Math.round(amount).toLocaleString('en-US')
+  return key === 'sodiumMilligrams' ? `${rounded} mg` : `${rounded} g`
 }
 
 /** One line for a meal or food, such as "48 g protein · 62 g carbs · …"; unknown ones left out. */

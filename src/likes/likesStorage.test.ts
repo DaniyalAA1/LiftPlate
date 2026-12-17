@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  redMeatMealsInWeek,
+  blockDish,
   loadLikes,
   logMeal,
   markLongLine,
   mealsToRate,
   NO_LIKES,
   rateMeal,
+  readLikes,
   saveLikes,
   skipMeal,
+  unblockDish,
   waitingMealFor,
 } from './likesStorage.ts'
 
@@ -116,5 +120,39 @@ describe('storage', () => {
       }),
     )
     expect(loadLikes()).toEqual(NO_LIKES)
+  })
+})
+
+describe('the never-suggest list', () => {
+  afterEach(() => localStorage.clear())
+
+  it('keeps each dish once, survives a reload, and can take one back', () => {
+    let likes = blockDish(NO_LIKES, 'Vegan Ground Beef')
+    likes = blockDish(likes, 'vegan ground beef ')
+    likes = blockDish(likes, 'Vegan Ham')
+    saveLikes(likes)
+    expect(loadLikes().blocked).toEqual(['Vegan Ground Beef', 'Vegan Ham'])
+    expect(unblockDish(loadLikes(), 'VEGAN HAM').blocked).toEqual(['Vegan Ground Beef'])
+  })
+
+  it('reads older saves without a list, and drops damaged entries', () => {
+    expect(readLikes({ meals: [], ratings: [] }).blocked).toEqual([])
+    expect(readLikes({ meals: [], ratings: [], blocked: ['Tofu', 7, '', null] }).blocked).toEqual([
+      'Tofu',
+    ])
+  })
+})
+
+describe('the weekly red-meat count', () => {
+  const week = (date: string) => (date < '2026-12-14' ? '2026-12-07' : '2026-12-14')
+  const tuesdayLunch = { date: '2026-12-15', mealName: 'Lunch' }
+
+  it('counts red meat logged on Today from outside the hall, this week only', () => {
+    const foods = [
+      { date: '2026-12-14', name: 'Chipotle steak bowl' },
+      { date: '2026-12-14', name: 'Chobani yogurt' },
+      { date: '2026-12-10', name: 'Five Guys burger' },
+    ]
+    expect(redMeatMealsInWeek(NO_LIKES, '2026-12-14', week, tuesdayLunch, foods)).toBe(1)
   })
 })

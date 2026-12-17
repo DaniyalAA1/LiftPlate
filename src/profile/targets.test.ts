@@ -8,6 +8,7 @@ import {
   proteinRule,
 } from './targets.ts'
 import { NO_TREATS } from '../plan/treats.ts'
+import { NO_FOOD_KINDS } from '../likes/foodKinds.ts'
 
 const lifterCutting: Profile = {
   units: 'metric',
@@ -32,6 +33,7 @@ const lifterCutting: Profile = {
   sweetTreats: NO_TREATS,
   adjustAfterEating: 'partway',
   fiberPriority: 'standard',
+  foodKinds: NO_FOOD_KINDS,
   workoutCalories: 'half',
   snacking: { frequency: 'rarely', usual: [], feeling: 'works' },
 }
@@ -71,6 +73,8 @@ describe('calculateTargets', () => {
       // 2.5 g per kg of lean mass: 80 kg at an estimated 18% body fat is 65.6 kg lean
       proteinGrams: 164,
       proteinRangeGrams: { low: 151, high: 203 },
+      proteinIsOwn: false,
+      fatPercent: 25,
       proteinRule: { gramsPerKg: 2.5, rangeGramsPerKg: { low: 2.3, high: 3.1 }, basis: 'leanMass' },
       bodyFatPercent: 18,
       bodyFatIsEstimated: true,
@@ -82,8 +86,8 @@ describe('calculateTargets', () => {
       fatGrams: 64,
       // The rest: 2,290 − 164 × 4 (protein) − 64 × 9 (fat) = 1,058 calories, at 4 per gram
       carbGrams: 265,
-      sodiumGoalMilligrams: 1500,
-      sodiumLimitMilligrams: 2000,
+      sodiumGoalMilligrams: 2000,
+      sodiumLimitMilligrams: 2300,
       // American Heart Association: 36 g for men (10% of calories would allow 57 g).
       addedSugarLimitGrams: 36,
       // 6% of 2,290 calories, at 9 calories a gram.
@@ -242,8 +246,9 @@ describe('proteinRule', () => {
 })
 
 describe('health conditions', () => {
-  it('lowers the sodium limit to 1,500 mg for high blood pressure', () => {
+  it('lowers the sodium aim and limit to 1,500 mg for high blood pressure', () => {
     const targets = calculateTargets({ ...lifterCutting, conditions: ['highBloodPressure'] })
+    expect(targets.sodiumGoalMilligrams).toBe(1500)
     expect(targets.sodiumLimitMilligrams).toBe(1500)
     expect(targets.notes.some((note) => note.includes('American Heart Association'))).toBe(true)
   })
@@ -291,5 +296,39 @@ describe('fiber goal', () => {
     const targets = calculateTargets(bulking)
     expect(targets.fiberGrams).toBe(Math.round((targets.calories / 1000) * 14))
     expect(targets.fiberGrams).toBeGreaterThan(38)
+  })
+})
+
+describe('own protein and fat', () => {
+  it('uses the choices, with carbs filling what is left', () => {
+    const usual = calculateTargets(lifterCutting)
+    const own = calculateTargets({
+      ...lifterCutting,
+      ownProteinGrams: usual.proteinRangeGrams.high,
+      ownFatPercent: 20,
+    })
+    expect(own.proteinGrams).toBe(usual.proteinRangeGrams.high)
+    expect(own.fatGrams).toBe(Math.round((own.calories * 0.2) / 9))
+    expect(own.proteinGrams * 4 + own.carbGrams * 4 + own.fatGrams * 9).toBeCloseTo(
+      own.calories,
+      -1,
+    )
+  })
+
+  it('holds protein inside the range when weight or goal changed since it was chosen', () => {
+    const { proteinRangeGrams } = calculateTargets(lifterCutting)
+    const chosen = (grams: number) =>
+      calculateTargets({ ...lifterCutting, ownProteinGrams: grams }).proteinGrams
+    expect(chosen(400)).toBe(proteinRangeGrams.high)
+    expect(chosen(20)).toBe(proteinRangeGrams.low)
+  })
+
+  it('keeps protein at the kidney disease amount whatever was chosen', () => {
+    const targets = calculateTargets({
+      ...lifterCutting,
+      conditions: ['kidneyDisease'],
+      ownProteinGrams: 200,
+    })
+    expect(targets.proteinGrams).toBe(64)
   })
 })

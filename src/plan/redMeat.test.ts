@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { meatKind, redMeatAllowance, weekStart } from './redMeat.ts'
+import { loggedFoodIsRedMeat, meatKind, redMeatAllowance, weekStart } from './redMeat.ts'
 
 function kind(name: string, traits: string[] = []) {
   return meatKind({ name, traits })
@@ -35,6 +35,14 @@ describe('meatKind', () => {
     expect(kind('Herb Grilled Chicken Breast')).toBeNull()
     expect(kind('Kale Chickpea Burgers')).toBeNull()
     expect(kind('Chicken Asada Bowl')).toBeNull()
+  })
+
+  it('judges food typed in from outside the hall by name alone, stand-ins included', () => {
+    expect(loggedFoodIsRedMeat({ name: 'Chipotle steak burrito bowl' })).toBe(true)
+    expect(loggedFoodIsRedMeat({ name: 'Five Guys bacon cheeseburger' })).toBe(true)
+    expect(loggedFoodIsRedMeat({ name: 'Impossible burger' })).toBe(false)
+    expect(loggedFoodIsRedMeat({ name: 'Vegan beef crumbles' })).toBe(false)
+    expect(loggedFoodIsRedMeat({ name: 'Chobani Greek yogurt' })).toBe(false)
   })
 
   it('does not mistake words that merely contain a meat word', () => {

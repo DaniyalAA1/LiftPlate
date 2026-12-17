@@ -1,11 +1,13 @@
 import { Buddy } from '../fun/Buddy.tsx'
 import { useState } from 'react'
 import { useLikes } from '../likes/likesContext.ts'
+import { addDays } from '../menuFiles.ts'
 import { useCampusDate } from '../useCampusDate.ts'
 import type { Profile } from '../profile/profileTypes.ts'
 import { calculateTargets } from '../profile/targets.ts'
 import {
   EMPTY_FOOD_FORM,
+  foodsAgain,
   foodsOn,
   QUICK_SIZES,
   recentFoods,
@@ -48,12 +50,15 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
   const foodLog = useFoodLog()
   const workoutLog = useWorkoutLog()
   const today = useCampusDate()
-  const [justAdded, setJustAdded] = useState<FoodEntry | null>(null)
+  const [justAdded, setJustAdded] = useState<FoodEntry[]>([])
   const [enteringNumbers, setEnteringNumbers] = useState(false)
   const [view, setView] = useState<'today' | 'week'>('today')
 
   const meals = likes.data.meals.filter((meal) => meal.date === today)
   const foods = foodsOn(foodLog.entries, today)
+  // Offered until something is logged today, so a second tap cannot double it.
+  const yesterdaysFoods =
+    foods.length === 0 ? foodsAgain(foodLog.entries, addDays(today, -1), today) : []
   const eatenCalories =
     meals.reduce((sum, meal) => sum + (meal.calories ?? 0), 0) +
     foods.reduce((sum, food) => sum + food.calories, 0)
@@ -74,12 +79,12 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
         })
 
   function add(food: NewFood) {
-    setJustAdded(foodLog.add({ ...food, date: today }))
+    setJustAdded([foodLog.add({ ...food, date: today })])
   }
 
-  function undo(entry: FoodEntry) {
-    foodLog.remove(entry.id)
-    setJustAdded(null)
+  function undo() {
+    foodLog.removeAll(justAdded.map((entry) => entry.id))
+    setJustAdded([])
   }
 
   const viewSwitch = (
@@ -194,15 +199,16 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
 
       <section className="today-card" aria-labelledby="add-food-heading">
         <h2 id="add-food-heading">Add a snack or food</h2>
-        {justAdded && (
+        {justAdded.length > 0 && (
           <div className="logged-note" role="status">
             <p>
-              Added {justAdded.name} ({formatNumber(justAdded.calories)} calories).{' '}
-              {justAdded.usualSnack
+              Added {justAdded.length === 1 ? justAdded[0].name : `${justAdded.length} foods`} (
+              {formatNumber(justAdded.reduce((sum, food) => sum + food.calories, 0))} calories).{' '}
+              {justAdded.every((food) => food.usualSnack)
                 ? 'It was already planned for, so your meals stay the same.'
                 : 'Your next plate takes it into account.'}
             </p>
-            <button type="button" className="small-button" onClick={() => undo(justAdded)}>
+            <button type="button" className="small-button" onClick={undo}>
               Undo
             </button>
           </div>
@@ -228,6 +234,15 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
         <p className="hint">Packaged food? Scan it for its exact label numbers.</p>
         <ScanBarcode date={today} onAdd={add} onEnterByHand={() => setEnteringNumbers(true)} />
         <RecentFoods foods={recentFoods(foodLog.entries)} onAdd={add} />
+        {yesterdaysFoods.length > 0 && (
+          <div className="field">
+            <button type="button" onClick={() => setJustAdded(foodLog.addAll(yesterdaysFoods))}>
+              Copy yesterday’s food ({yesterdaysFoods.length}{' '}
+              {yesterdaysFoods.length === 1 ? 'item' : 'items'},{' '}
+              {formatNumber(yesterdaysFoods.reduce((sum, food) => sum + food.calories, 0))} cal)
+            </button>
+          </div>
+        )}
         <FoodDetailsForm
           date={today}
           onAdd={add}

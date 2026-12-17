@@ -64,6 +64,17 @@ main {
   padding: calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
 }
 
+.not-syncing {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.not-syncing .link-button {
+  min-height: 44px;
+  padding: 0 8px;
+}
+
 .install-card {
   margin-bottom: 16px;
   padding: 12px 16px;
@@ -905,8 +916,109 @@ button:disabled {
   color: var(--muted);
 }
 
-.plate-sodium {
-  margin-bottom: 0;
+/* Under each dish, small enough not to compete with it, tall enough to tap. */
+.plate-parts .not-for-me {
+  grid-column: 2;
+  justify-self: start;
+  min-height: 32px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.never-suggest {
+  min-height: 36px;
+  margin-top: 4px;
+  font-size: 0.9rem;
+}
+
+.never-suggest-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.never-suggest-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.blocked-note {
+  margin: -4px 0 12px;
+  font-size: 0.9rem;
+}
+
+.plate-goals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plate-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.plate-goal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.plate-goal-words {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.plate-goal-good .plate-goal-words {
+  color: var(--success);
+}
+
+.plate-goal-over .plate-goal-words {
+  color: var(--error);
+}
+
+.plate-goal-amount {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.plate-goal-amount strong {
+  font-size: 1.15rem;
+}
+
+.plate-goal-bar {
+  height: 10px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.plate-goal-bar span {
+  display: block;
+  height: 100%;
+  background: var(--orange);
+}
+
+.plate-goal-good .plate-goal-bar span {
+  background: var(--green);
+}
+
+.plate-goal-over .plate-goal-bar span {
+  background: var(--error);
 }
 
 .rating-card {
@@ -2368,6 +2480,61 @@ button:disabled {
   --shadow: var(--pink);
 }
 
+/* The workouts to start and the one under way stand out as dark panels. Everything with its
+   own white background (exercises, buttons, inputs) keeps its ink text. */
+.bold-card,
+.workout-header {
+  --muted: #cfc9e6;
+  --line: #5b5670;
+  --error: #ff9b9b;
+  --success: #7be0a0;
+  background: #1d1a2f;
+  color: #ffffff;
+}
+
+.bold-card button:not(.link-button, .workout-name-button),
+.bold-card input,
+.bold-card select,
+.workout-header button:not(.link-button),
+.workout-stats div {
+  color: var(--ink);
+}
+
+.bold-card .up-next-exercises li,
+.workout-stats div {
+  --muted: #5b5670;
+  color: var(--ink);
+}
+
+/* The app's focus and button outlines are ink, which would vanish on these panels. */
+.bold-card :focus-visible,
+.workout-header :focus-visible {
+  outline-color: var(--yellow);
+}
+
+/* Each plan day opens with a dark band across the top of its card. */
+.day-card > .plan-title-row {
+  margin: -14px -14px 10px;
+  padding: 8px 14px;
+  border-radius: 12px 12px 0 0;
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.day-card > .plan-title-row h2 {
+  margin: 0;
+}
+
+.day-card > .plan-title-row .day-number,
+.day-card > .plan-title-row input,
+.day-card > .plan-title-row .small-button {
+  color: var(--ink);
+}
+
+.day-card > .plan-title-row .workout-name-button span {
+  color: #cfc9e6;
+}
+
 .finished-card {
   --shadow: var(--green);
   background: color-mix(in srgb, var(--green) 14%, var(--card));
@@ -3551,6 +3718,99 @@ h2 .workout-name-button {
   color: var(--error);
 }
 
+/* Menu: the week plan, one folding card a day. */
+.week-plan-day > summary {
+  position: relative;
+  padding-right: 26px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.week-plan-day > summary::-webkit-details-marker {
+  display: none;
+}
+
+.week-plan-day > summary::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-right: 2.5px solid var(--muted);
+  border-bottom: 2.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 200ms;
+}
+
+.week-plan-day[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+.week-plan-date {
+  font-family: var(--heading-font);
+  font-size: 1.15rem;
+}
+
+.week-plan-summary {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.week-plan-meal {
+  padding: 12px 0;
+  border-top: 2px solid var(--line);
+}
+
+.week-plan-meal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.week-plan-meal-heading h3 {
+  margin: 0;
+}
+
+.week-plan-change {
+  margin: 10px 0;
+  padding: 12px;
+  border: 2px dashed var(--ink);
+  border-radius: 16px;
+}
+
+.week-plan-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.week-plan-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 14px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.week-plan-options button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--yellow);
+}
+
+.week-plan-option-numbers {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
 /* Finding a food and how much of it was eaten. */
 .amount-row {
   display: grid;
@@ -3640,4 +3900,202 @@ h2 .workout-name-button {
 .more-fields input {
   width: 100%;
   min-width: 0;
+}
+
+/* A plate's partner meals today, and the day they add up to together. */
+.day-together {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.9rem;
+}
+
+.day-together p {
+  margin: 4px 0;
+}
+
+.day-together .nutrient-over {
+  color: var(--error);
+  font-weight: 700;
+}
+
+/* Menu, Week plan: the week at a glance. One row a day, one column a meal. */
+.week-calendar {
+  margin: 12px 0 4px;
+}
+
+.week-calendar-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-calendar-row {
+  display: grid;
+  grid-template-columns: 3.4rem repeat(var(--meals, 2), minmax(0, 1fr)) 2.6rem;
+  gap: 8px;
+  align-items: start;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  border-top: 2px solid var(--line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.week-calendar-head {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  min-height: 0;
+  cursor: default;
+}
+
+.week-calendar-day {
+  font-weight: 700;
+}
+
+.week-calendar-meal {
+  overflow-wrap: anywhere;
+}
+
+.week-calendar-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.week-calendar-eaten {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.week-calendar-goals {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-score-heading {
+  margin: 18px 0 4px;
+  font-family: var(--heading-font);
+  font-weight: 400;
+  font-size: 1.15rem;
+}
+
+/* Each goal: the week's total, the verdict, and a dot a day. */
+.score-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.score-row {
+  border-top: 2px solid var(--line);
+}
+
+.score-row > details > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.score-row > details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.score-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.score-amount {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.score-words {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.score-hit > details > summary .score-words,
+.score-days .score-hit .score-words {
+  color: var(--success);
+}
+
+.score-close > details > summary .score-words,
+.score-days .score-close .score-words {
+  color: var(--notice-text);
+}
+
+.score-miss > details > summary .score-words,
+.score-days .score-miss .score-words {
+  color: var(--error);
+}
+
+.score-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.score-dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.score-dot.score-hit {
+  background: var(--green);
+}
+
+.score-dot.score-close {
+  background: var(--yellow);
+}
+
+.score-dot.score-miss {
+  background: var(--error);
+}
+
+.score-days {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.score-days li {
+  display: grid;
+  grid-template-columns: 3.4rem 1fr auto;
+  gap: 8px;
+  padding: 3px 0;
+  font-variant-numeric: tabular-nums;
 }

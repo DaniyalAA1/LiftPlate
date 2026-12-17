@@ -5,13 +5,14 @@
 
 /**
  * Daily amounts are the FDA's Daily Values for adults, except omega-3 (the NIH's adequate
- * intake for men) and caffeine (the FDA's level for healthy adults).
+ * intake for men), caffeine (the FDA's level for healthy adults), and trans fat (the FDA
+ * sets none; the WHO and American Heart Association say under 1% of calories, about 2 g).
  */
 export const MORE_NUTRIENTS = [
   { key: 'omega3Grams', label: 'Omega-3', unit: 'g', daily: 1.6, kind: 'goal' },
   { key: 'monounsaturatedFatGrams', label: 'Monounsaturated fat', unit: 'g' },
   { key: 'polyunsaturatedFatGrams', label: 'Polyunsaturated fat', unit: 'g' },
-  { key: 'transFatGrams', label: 'Trans fat', unit: 'g' },
+  { key: 'transFatGrams', label: 'Trans fat', unit: 'g', daily: 2, kind: 'limit' },
   { key: 'cholesterolMilligrams', label: 'Cholesterol', unit: 'mg', daily: 300, kind: 'limit' },
   { key: 'addedSugarGrams', label: 'Added sugar', unit: 'g' },
   { key: 'caffeineMilligrams', label: 'Caffeine', unit: 'mg', daily: 400, kind: 'limit' },
@@ -50,6 +51,12 @@ export type MoreNutrient = {
   kind?: 'goal' | 'limit'
 }
 export const MORE_LIST: readonly MoreNutrient[] = MORE_NUTRIENTS
+
+/** The extra nutrients with a daily amount to reach or stay under, which plates aim at. */
+export const MORE_WITH_DAILY = MORE_LIST.filter(
+  (nutrient): nutrient is MoreNutrient & { daily: number; kind: 'goal' | 'limit' } =>
+    nutrient.daily !== undefined && nutrient.kind !== undefined,
+)
 
 /** Amounts that are known; a missing one is unknown, not zero. */
 export type MoreNutrients = Partial<Record<MoreKey, number>>
@@ -143,4 +150,22 @@ export function formatMore(key: MoreKey, amount: number): string {
   const { unit } = MORE_LIST.find((nutrient) => nutrient.key === key)!
   const digits = amount >= 10 ? 0 : amount >= 1 ? 1 : 2
   return `${amount.toLocaleString('en-US', { maximumFractionDigits: digits })} ${unit}`
+}
+
+/**
+ * An amount with one mark for how sure it is: "≈ 12 mg" when any of it is estimated (rough
+ * anyway), "≥ 12 mg" for label amounts some foods leave out, so it is at least that.
+ */
+export function hedgedMore(info: MoreInfo, key: MoreKey, amount: number): string {
+  const mark = info.moreEstimated?.includes(key)
+    ? '≈ '
+    : info.moreMissing?.includes(key)
+      ? '≥ '
+      : ''
+  return `${mark}${formatMore(key, amount)}`
+}
+
+/** Whether any amount is marked "at least" without also being an estimate. */
+export function hasAtLeast(info: MoreInfo): boolean {
+  return (info.moreMissing ?? []).some((key) => !(info.moreEstimated ?? []).includes(key))
 }

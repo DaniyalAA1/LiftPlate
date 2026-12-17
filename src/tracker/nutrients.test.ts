@@ -63,7 +63,7 @@ describe('nutrients of logged plates', () => {
 
   it("fills in the menu day's older plates once, and leaves other days alone", () => {
     const otherDay = loggedMeal('Lunch', 700, '2026-11-10')
-    const likes: LikesData = { meals: [salmonLunch, otherDay], ratings: [] }
+    const likes: LikesData = { meals: [salmonLunch, otherDay], ratings: [], blocked: [] }
     const filled = fillMealNutrients(likes, menu)
     expect(filled.meals[0].nutrients?.proteinGrams).toBe(54)
     expect(filled.meals[1].nutrients).toBeUndefined()

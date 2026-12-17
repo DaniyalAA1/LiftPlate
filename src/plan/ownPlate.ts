@@ -111,7 +111,8 @@ export function loggedDishes(picks: OwnPick[], foods: NewFood[] = []): LoggedDis
   const outside = foods.map((food) => ({
     name: food.name,
     stationName: NOT_FROM_MENU,
-    meat: null,
+    // Typed in by name, such as "Chipotle steak bowl": its name says if it is red meat.
+    meat: meatKind({ name: food.name, traits: [] }),
     food,
   }))
   return [...dishes, ...outside]

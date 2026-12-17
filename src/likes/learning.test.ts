@@ -73,3 +73,13 @@ describe('isUnwanted', () => {
     expect(isUnwanted(model, 'Beef Bulgogi')).toBe(false)
   })
 })
+
+describe('the never-suggest list', () => {
+  it('leaves out a blocked dish whatever its capitals, without souring similar dishes', () => {
+    const model = learnLikes([], ['Vegan Ground Beef'])
+    expect(isUnwanted(model, 'vegan ground beef')).toBe(true)
+    // "Vegan" is not a taste word, so a word-based dislike would have hit real beef.
+    expect(isUnwanted(model, 'Ground Beef')).toBe(false)
+    expect(predictLike(model, 'Ground Beef')).toMatchObject({ score: 5, basis: 'none' })
+  })
+})

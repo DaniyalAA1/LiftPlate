@@ -6,6 +6,7 @@ import type { HallDayMenu, MenuItem } from '../menuTypes.ts'
 import type { Profile } from '../profile/profileTypes.ts'
 import { NO_RESTRICTIONS } from '../profile/restrictions.ts'
 import { NO_TREATS } from './treats.ts'
+import { NO_FOOD_KINDS } from '../likes/foodKinds.ts'
 
 function dish(id: number, name: string, category: string, calories: number, protein: number) {
   const item: MenuItem = {
@@ -78,6 +79,7 @@ const profile: Profile = {
   sweetTreats: { ...NO_TREATS, mode: 'days', days: ['Mon'] },
   adjustAfterEating: 'partway',
   fiberPriority: 'standard',
+  foodKinds: NO_FOOD_KINDS,
   workoutCalories: 'half',
   snacking: { frequency: 'rarely', usual: [], feeling: 'works' },
 }
@@ -115,12 +117,9 @@ describe('treat days', () => {
     // Medium is about 250: two half-cups of soft serve are 220, as is the cake.
     const treatRow = within(plate).getByText('Treat').closest('li')!
     expect(treatRow.textContent).toMatch(/Soft Serve|Carrot Cake/)
-    const calories = Number(
-      within(plate).getByText('Calories').nextElementSibling!.textContent!.replace(',', ''),
-    )
-    const share = Number(
-      within(plate).getByText(/^of /).textContent!.replace('of ', '').replace(',', ''),
-    )
+    const caloriesRow = within(plate).getByText('Calories').closest('li')!
+    const calories = Number(caloriesRow.querySelector('strong')!.textContent!.replace(',', ''))
+    const share = Number(/of ([\d,]+)/.exec(caloriesRow.textContent!)![1].replace(',', ''))
     expect(calories).toBeLessThanOrEqual(share * 1.05)
     expect(calories).toBeGreaterThanOrEqual(share * 0.6)
   })

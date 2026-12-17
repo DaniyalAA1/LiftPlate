@@ -2,9 +2,9 @@
 // in this browser's storage, like the profile. A signed-in student's copy also syncs to
 // their account (see src/account/).
 
-import type { DishRating } from './learning.ts'
+import { normalizeDishName, type DishRating } from './learning.ts'
 
-import type { MeatKind } from '../plan/redMeat.ts'
+import { loggedFoodIsRedMeat, type MeatKind } from '../plan/redMeat.ts'
 import { withSafeMore, type MoreInfo } from '../tracker/moreNutrients.ts'
 import type { NewFood } from '../tracker/foodLog.ts'
 import { readNutrients, type Nutrients } from '../tracker/nutrients.ts'
@@ -55,9 +55,11 @@ export type NewLoggedMeal = MoreInfo & {
 export type LikesData = {
   meals: LoggedMeal[]
   ratings: DishRating[]
+  /** Dishes never to suggest, by name as the menu shows it, oldest first. */
+  blocked: string[]
 }
 
-export const NO_LIKES: LikesData = { meals: [], ratings: [] }
+export const NO_LIKES: LikesData = { meals: [], ratings: [], blocked: [] }
 
 export const LIKES_STORAGE_KEY = 'likes-v1'
 const MIN_RATING = 0
@@ -104,7 +106,39 @@ export function readLikes(stored: unknown): LikesData {
       ? likes.meals.filter(isValidMeal).map(withSafeNutrients).map(withSafeMore)
       : [],
     ratings: Array.isArray(likes.ratings) ? likes.ratings.filter(isValidRating) : [],
+    blocked: readBlocked(likes.blocked),
   }
+}
+
+/** Keeps the blocked dish names that are real text, once each. Missing on older saves. */
+function readBlocked(stored: unknown): string[] {
+  if (!Array.isArray(stored)) return []
+  const names = stored.filter(
+    (name): name is string => typeof name === 'string' && name.trim() !== '',
+  )
+  return names.reduce<string[]>((kept, name) => addBlocked(kept, name), [])
+}
+
+function addBlocked(blocked: string[], dishName: string): string[] {
+  const key = normalizeDishName(dishName)
+  if (key === '' || blocked.some((name) => normalizeDishName(name) === key)) return blocked
+  return [...blocked, dishName.trim()]
+}
+
+/** Puts a dish on the never-suggest list, on every day and at every hall. */
+export function blockDish(likes: LikesData, dishName: string): LikesData {
+  return { ...likes, blocked: addBlocked(likes.blocked, dishName) }
+}
+
+/** Takes a dish off the never-suggest list, so it can be suggested again. */
+export function unblockDish(likes: LikesData, dishName: string): LikesData {
+  const key = normalizeDishName(dishName)
+  return { ...likes, blocked: likes.blocked.filter((name) => normalizeDishName(name) !== key) }
+}
+
+/** Combines two never-suggest lists, such as a device's and an account's. */
+export function mergeBlocked(first: string[], second: string[]): string[] {
+  return second.reduce<string[]>((kept, name) => addBlocked(kept, name), first)
 }
 
 /** Loads the saved meals and ratings, dropping anything damaged. */
@@ -249,6 +283,7 @@ export function rateMeal(
       : [{ dishName: dish.name, rating, date: meal.date }]
   })
   return {
+    ...likes,
     meals: likes.meals.map((candidate) =>
       candidate.id === mealId ? { ...candidate, status: 'rated' } : candidate,
     ),
@@ -293,19 +328,28 @@ function mealsInWeekWith(
   ).length
 }
 
+/**
+ * Meals in a week, other than this one, with red or processed meat. Each food logged on
+ * Today with red meat in its name (a steak burrito from outside the hall) counts as one too.
+ */
 export function redMeatMealsInWeek(
   likes: LikesData,
   weekStartDate: string,
   weekOf: (date: string) => string,
   except: { date: string; mealName: string },
+  foods: { date: string; name: string }[] = [],
 ): number {
-  return mealsInWeekWith(
+  const meals = mealsInWeekWith(
     likes,
     weekStartDate,
     weekOf,
     except,
     (dish) => dish.meat === 'red' || dish.meat === 'processed',
   )
+  const redFoods = foods.filter(
+    (food) => weekOf(food.date) === weekStartDate && loggedFoodIsRedMeat(food),
+  )
+  return meals + redFoods.length
 }
 
 /** How many meals logged in a week, other than this one, included a planned treat. */

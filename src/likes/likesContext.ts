@@ -15,6 +15,10 @@ export type LikesActions = {
   rateMeal: (mealId: string, ratingsByDish: Record<string, number | null>) => void
   skipMeal: (mealId: string) => void
   rateDish: (dishName: string, rating: number, date: string) => void
+  /** Never suggests this dish again, on any day or at any hall. */
+  blockDish: (dishName: string) => void
+  /** Lets a blocked dish be suggested again. */
+  unblockDish: (dishName: string) => void
   /** Asks about this logged meal now, for a student who has finished eating. */
   rateNow: (mealId: string) => void
 }

@@ -15,10 +15,12 @@ import type {
   TrainingFocus,
   Units,
 } from './profileTypes.ts'
+import { NO_FOOD_KINDS, type FoodKindChoices } from '../likes/foodKinds.ts'
 import type { RedMeatLimit } from '../plan/redMeat.ts'
 import {
   calculateTargets,
   dailyCalorieChange,
+  FAT_PERCENT_RANGE,
   goalDirection,
   MAX_DAILY_CALORIE_CHANGE,
   paceWarnings,
@@ -45,6 +47,12 @@ export type ProfileFormValues = {
   bodyGoal: BodyGoal | ''
   /** How much to lose or gain a week, typed in the student's units (lb or kg). */
   weeklyChange: string
+  /** Grams of protein a day; empty to use the research rule. */
+  ownProteinGrams: string
+  /** Percent of calories from fat; empty for the usual 25. */
+  ownFatPercent: string
+  /** The weight to reach, in the student's units; empty for none. */
+  goalWeight: string
   trainingFocus: TrainingFocus | ''
   eventDate: string
   goalInOwnWords: string
@@ -55,6 +63,7 @@ export type ProfileFormValues = {
   toGoMeals: MealName[]
   enjoymentBalance: EnjoymentBalance
   fiberPriority: FiberPriority
+  foodKinds: FoodKindChoices
   redMeatLimit: RedMeatLimit
   sweetTreats: TreatSettings
   adjustAfterEating: AdjustmentStyle
@@ -79,6 +88,9 @@ export const EMPTY_FORM: ProfileFormValues = {
   ownMaintenanceSource: 'weightTracking',
   bodyGoal: '',
   weeklyChange: '',
+  ownProteinGrams: '',
+  ownFatPercent: '',
+  goalWeight: '',
   trainingFocus: '',
   eventDate: '',
   goalInOwnWords: '',
@@ -88,6 +100,7 @@ export const EMPTY_FORM: ProfileFormValues = {
   toGoMeals: [],
   enjoymentBalance: 'balanced',
   fiberPriority: 'standard',
+  foodKinds: NO_FOOD_KINDS,
   redMeatLimit: 'guideline',
   sweetTreats: NO_TREATS,
   adjustAfterEating: 'partway',
@@ -105,6 +118,8 @@ const MAX_HEIGHT_CM = 245
 const MIN_BODY_FAT_PERCENT = 3
 const MAX_BODY_FAT_PERCENT = 60
 const MIN_WEIGHT_KG = 30
+// World Health Organization and CDC: under 18.5 is underweight.
+const LOWEST_HEALTHY_BMI = 18.5
 const MAX_WEIGHT_KG = 320
 // Own maintenance: below 1,000 or above 7,000 a day is almost certainly a typo.
 export const MIN_OWN_MAINTENANCE = 1000
@@ -198,6 +213,27 @@ export function describeOwnMaintenance(
 function formatWeeklyChange(kgPerWeek: number, units: Units): string {
   const amount = units === 'imperial' ? kgToPounds(kgPerWeek) : kgPerWeek
   return String(Math.round(amount * 100) / 100)
+}
+
+/** A weight as the form shows it: whole pounds, or kilograms to a tenth. */
+function formatWeight(kg: number, units: Units): string {
+  return String(units === 'imperial' ? Math.round(kgToPounds(kg)) : Math.round(kg * 10) / 10)
+}
+
+/** The lightest goal the app accepts: the low end of the healthy range for the height. */
+function lowestHealthyWeightKg(heightCm: number): number {
+  return LOWEST_HEALTHY_BMI * (heightCm / 100) ** 2
+}
+
+/** The protein range for the rest of the form, or null until that is complete. */
+export function proteinRangeFor(values: ProfileFormValues): { low: number; high: number } | null {
+  const rest = readProfileForm({
+    ...values,
+    ownProteinGrams: '',
+    ownFatPercent: '',
+    goalWeight: '',
+  })
+  return 'profile' in rest ? calculateTargets(rest.profile).proteinRangeGrams : null
 }
 
 /** Reads a number from a field, or null if the field is empty or not a number. */
@@ -302,6 +338,45 @@ export function readProfileForm(
     errors.ownMaintenance = `Enter calories a day from ${MIN_OWN_MAINTENANCE.toLocaleString('en-US')} to ${MAX_OWN_MAINTENANCE.toLocaleString('en-US')}, or leave this empty to use the formula.`
   }
 
+  const ownFatPercent = values.ownFatPercent.trim() === '' ? null : readNumber(values.ownFatPercent)
+  if (
+    values.ownFatPercent.trim() !== '' &&
+    (ownFatPercent === null ||
+      ownFatPercent < FAT_PERCENT_RANGE.low ||
+      ownFatPercent > FAT_PERCENT_RANGE.high)
+  ) {
+    errors.ownFatPercent = `Enter a percentage from ${FAT_PERCENT_RANGE.low} to ${FAT_PERCENT_RANGE.high}, or leave this empty for 25%.`
+  }
+
+  const goalWeightNumber = values.goalWeight.trim() === '' ? null : readNumber(values.goalWeight)
+  const goalWeightKg =
+    goalWeightNumber === null ? null : imperial ? goalWeightNumber * KG_PER_POUND : goalWeightNumber
+  if (values.goalWeight.trim() !== '') {
+    const lowestKg = heightCm === null ? MIN_WEIGHT_KG : lowestHealthyWeightKg(heightCm)
+    if (goalWeightKg === null || goalWeightKg > MAX_WEIGHT_KG) {
+      errors.goalWeight = `Enter a weight in ${unit}, or leave this empty.`
+    } else if (goalWeightKg < lowestKg) {
+      const lowest = Math.ceil(imperial ? kgToPounds(lowestKg) : lowestKg)
+      errors.goalWeight = `For your height, under ${lowest} ${unit} is below the healthy range (a body mass index of ${LOWEST_HEALTHY_BMI}). Choose a higher goal, and talk with a doctor if you think you need a lower one.`
+    }
+  }
+
+  const ownProteinGrams =
+    values.ownProteinGrams.trim() === '' ? null : readNumber(values.ownProteinGrams)
+  if (values.ownProteinGrams.trim() !== '') {
+    const range = proteinRangeFor(values)
+    if (
+      ownProteinGrams === null ||
+      ownProteinGrams <= 0 ||
+      (range !== null && (ownProteinGrams < range.low || ownProteinGrams > range.high))
+    ) {
+      errors.ownProteinGrams =
+        range === null
+          ? 'Enter grams of protein a day, or leave this empty.'
+          : `Enter from ${range.low} to ${range.high} g, the range research supports for you, or leave this empty.`
+    }
+  }
+
   if (values.eventDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(values.eventDate)) {
     errors.eventDate = 'Enter a date, or leave this empty.'
   }
@@ -340,6 +415,9 @@ export function readProfileForm(
           : { calories: Math.round(ownMaintenance), source: values.ownMaintenanceSource },
       bodyGoal: values.bodyGoal,
       paceKgPerWeek: pace,
+      ownProteinGrams: ownProteinGrams === null ? null : Math.round(ownProteinGrams),
+      ownFatPercent,
+      goalWeightKg,
       trainingFocus: values.trainingFocus,
       eventDate: values.eventDate === '' ? null : values.eventDate,
       goalInOwnWords,
@@ -349,6 +427,7 @@ export function readProfileForm(
       toGoMeals: values.toGoMeals,
       enjoymentBalance: values.enjoymentBalance,
       fiberPriority: values.fiberPriority,
+      foodKinds: values.foodKinds,
       redMeatLimit: values.redMeatLimit,
       sweetTreats: values.sweetTreats,
       adjustAfterEating: values.adjustAfterEating,
@@ -368,11 +447,7 @@ export function profileToForm(profile: Profile): ProfileFormValues {
     heightFeet: String(Math.floor(totalInches / 12)),
     heightInches: String(totalInches % 12),
     heightCm: String(Math.round(profile.heightCm)),
-    weight: String(
-      profile.units === 'imperial'
-        ? Math.round(kgToPounds(profile.weightKg))
-        : Math.round(profile.weightKg * 10) / 10,
-    ),
+    weight: formatWeight(profile.weightKg, profile.units),
     bodyFatPercent: profile.bodyFatPercent === null ? '' : String(profile.bodyFatPercent),
     activityLevel: profile.activityLevel,
     ownMaintenance: profile.ownMaintenance === null ? '' : String(profile.ownMaintenance.calories),
@@ -388,6 +463,9 @@ export function profileToForm(profile: Profile): ProfileFormValues {
               profile.bodyGoal as Exclude<BodyGoal, 'maintain'>
             ],
           ),
+    ownProteinGrams: profile.ownProteinGrams ? String(profile.ownProteinGrams) : '',
+    ownFatPercent: profile.ownFatPercent ? String(profile.ownFatPercent) : '',
+    goalWeight: profile.goalWeightKg ? formatWeight(profile.goalWeightKg, profile.units) : '',
     trainingFocus: profile.trainingFocus,
     eventDate: profile.eventDate ?? '',
     goalInOwnWords: profile.goalInOwnWords,
@@ -397,6 +475,7 @@ export function profileToForm(profile: Profile): ProfileFormValues {
     toGoMeals: profile.toGoMeals,
     enjoymentBalance: profile.enjoymentBalance,
     fiberPriority: profile.fiberPriority,
+    foodKinds: profile.foodKinds,
     redMeatLimit: profile.redMeatLimit,
     sweetTreats: profile.sweetTreats,
     adjustAfterEating: profile.adjustAfterEating,
@@ -411,6 +490,11 @@ export function changeUnits(values: ProfileFormValues, units: Units): ProfileFor
   const converted = { ...values, units }
   const changeKg = weeklyChangeKg(values)
   if (changeKg !== null) converted.weeklyChange = formatWeeklyChange(changeKg, units)
+  const goalWeight = readNumber(values.goalWeight)
+  if (goalWeight !== null) {
+    const goalKg = values.units === 'imperial' ? goalWeight * KG_PER_POUND : goalWeight
+    converted.goalWeight = formatWeight(goalKg, units)
+  }
   const weight = readNumber(values.weight)
   if (units === 'metric') {
     if (weight !== null) converted.weight = String(Math.round(weight * KG_PER_POUND * 10) / 10)

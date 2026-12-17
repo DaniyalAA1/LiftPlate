@@ -38,7 +38,10 @@ export function UpNextCard({ program, myWorkouts, sessions, today, onStart }: Up
     `${choice.day.name}${choice.day.id === next.day.id ? ' (next up)' : ''}`
 
   return (
-    <section className="today-card train-card next-workout" aria-labelledby="next-workout-heading">
+    <section
+      className="today-card train-card bold-card next-workout"
+      aria-labelledby="next-workout-heading"
+    >
       <h2 id="next-workout-heading">Today’s workout</h2>
       <p className="last-workout">
         {last

@@ -16,6 +16,7 @@ import { useLikes } from './likes/likesContext.ts'
 import { mealsToRate } from './likes/likesStorage.ts'
 import { RatingPrompt } from './likes/RatingPrompt.tsx'
 import { SuggestedPlate } from './plan/SuggestedPlate.tsx'
+import { WeekPlanView } from './plan/WeekPlanView.tsx'
 import { WholeDayPlan } from './plan/WholeDay.tsx'
 import type { Profile } from './profile/profileTypes.ts'
 import {
@@ -200,6 +201,7 @@ function MenuView({ menu, clock, profile, onOpenProfile, onSaveProfile }: MenuVi
             onOpenProfile={onOpenProfile}
             onSaveProfile={onSaveProfile}
             hallName={menu.hall}
+            dayMeals={menu.meals}
             snacksPerDay={snacksChosen ?? undefined}
             hours={menu.hours}
             nowMinutes={nowMinutes}
@@ -242,6 +244,7 @@ function MenuView({ menu, clock, profile, onOpenProfile, onSaveProfile }: MenuVi
 export function MenuScreen({ usualHallId, onChooseUsualHall, ...menuProps }: MenuScreenProps) {
   // Looking at another hall is just for this visit; the usual hall stays the default.
   const [selectedHallId, setSelectedHallId] = useState(usualHallId)
+  const [view, setView] = useState<'today' | 'week'>('today')
 
   if (usualHallId === null || selectedHallId === null) {
     return (
@@ -255,6 +258,14 @@ export function MenuScreen({ usualHallId, onChooseUsualHall, ...menuProps }: Men
   }
   return (
     <>
+      <nav className="segmented today-view-switch" aria-label="Show">
+        <button type="button" aria-pressed={view === 'today'} onClick={() => setView('today')}>
+          Today's menu
+        </button>
+        <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>
+          Week plan
+        </button>
+      </nav>
       <HallPicker
         usualHallId={usualHallId}
         selectedHallId={selectedHallId}
@@ -262,7 +273,16 @@ export function MenuScreen({ usualHallId, onChooseUsualHall, ...menuProps }: Men
         onMakeUsual={onChooseUsualHall}
       />
       {/* The key starts each hall fresh, since halls serve different meals. */}
-      <HallMenu key={selectedHallId} hallId={selectedHallId} {...menuProps} />
+      {view === 'today' ? (
+        <HallMenu key={selectedHallId} hallId={selectedHallId} {...menuProps} />
+      ) : (
+        <WeekPlanView
+          key={selectedHallId}
+          hallId={selectedHallId}
+          profile={menuProps.profile}
+          onOpenProfile={menuProps.onOpenProfile}
+        />
+      )}
     </>
   )
 }

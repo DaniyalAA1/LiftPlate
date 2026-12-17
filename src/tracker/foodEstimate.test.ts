@@ -60,6 +60,7 @@ describe('the note after a small snack', () => {
       sodiumGoalMilligrams: 1150,
       sugarLimitGrams: 25,
       saturatedFatLimitGrams: 12,
+      more: {},
     }
     const result = adjustedMealBudget({
       regular,

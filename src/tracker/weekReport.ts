@@ -144,23 +144,31 @@ export type WeekNutrients = {
   more: MoreInfo
 }
 
+/** Everything eaten on one day, and whether any of it was logged as calories only. */
+export function dayNutrients(day: DayReport): { nutrients: Nutrients; complete: boolean } {
+  let nutrients = NO_NUTRIENTS
+  let complete = true
+  for (const meal of day.meals) {
+    if (meal.nutrients) nutrients = addNutrients(nutrients, meal.nutrients)
+    if (!meal.nutrients || meal.nutrientsIncomplete) complete = false
+  }
+  for (const food of day.foods) {
+    const known = foodNutrients(food)
+    nutrients = addNutrients(nutrients, known.nutrients)
+    if (!known.complete) complete = false
+  }
+  return { nutrients, complete }
+}
+
 /** The week's nutrients, averaged over the same finished, logged days as the calories. */
 export function weekNutrients(report: WeekReport): WeekNutrients {
   const counted = report.days.filter((day) => day.when === 'past' && day.logged)
   let total = NO_NUTRIENTS
   let daysMissingDetails = 0
   for (const day of counted) {
-    let missing = false
-    for (const meal of day.meals) {
-      if (meal.nutrients) total = addNutrients(total, meal.nutrients)
-      else missing = true
-    }
-    for (const food of day.foods) {
-      const { nutrients, complete } = foodNutrients(food)
-      total = addNutrients(total, nutrients)
-      if (!complete) missing = true
-    }
-    if (missing) daysMissingDetails += 1
+    const { nutrients, complete } = dayNutrients(day)
+    total = addNutrients(total, nutrients)
+    if (!complete) daysMissingDetails += 1
   }
   const days = counted.length
   const perDay = Object.fromEntries(

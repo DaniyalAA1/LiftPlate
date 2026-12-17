@@ -6,6 +6,7 @@ import type { HallDayMenu, MenuItem } from '../menuTypes.ts'
 import type { Profile } from '../profile/profileTypes.ts'
 import { NO_RESTRICTIONS } from '../profile/restrictions.ts'
 import { NO_TREATS } from './treats.ts'
+import { NO_FOOD_KINDS } from '../likes/foodKinds.ts'
 
 function dish(id: number, name: string, category: string, calories: number, protein: number) {
   const item: MenuItem = {
@@ -79,6 +80,7 @@ const profile: Profile = {
   sweetTreats: NO_TREATS,
   adjustAfterEating: 'partway',
   fiberPriority: 'standard',
+  foodKinds: NO_FOOD_KINDS,
   workoutCalories: 'half',
   snacking: { frequency: 'rarely', usual: [], feeling: 'works' },
 }

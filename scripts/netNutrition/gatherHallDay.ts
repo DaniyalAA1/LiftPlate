@@ -8,6 +8,7 @@ import type { DiningHall } from '../../src/diningHalls.js'
 import type { HallDayMenu, Meal, MenuItem, Station } from '../../src/menuTypes.js'
 import { fetchHallHours } from '../hallHours/hallHours.js'
 import { NetNutritionSession } from './client.js'
+import { withEstimates } from './estimates.js'
 import { parseMenuItems, parseMenuList, parseNutritionLabel, parseStations } from './parse.js'
 
 // The site files the salad bar, deli bar, and other self-serve bars under one station
@@ -26,7 +27,10 @@ export function todayOnCampus(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date())
 }
 
-/** Gathers one hall's menu for one day, given as YYYY-MM-DD. Takes about a minute. */
+/**
+ * Gathers one hall's menu for one day, given as YYYY-MM-DD, with what labels leave out
+ * estimated (see src/foods/menuEstimates.ts). Takes about a minute.
+ */
 export async function gatherHallDay(hall: DiningHall, date: string): Promise<HallDayMenu> {
   const session = new NetNutritionSession()
   const stations = parseStations(await session.open(), hall.siteName)
@@ -61,14 +65,14 @@ export async function gatherHallDay(hall: DiningHall, date: string): Promise<Hal
     (first, second) => mealPosition(first.name) - mealPosition(second.name),
   )
   const hours = await fetchHallHours(hall.hoursId, date)
-  return {
+  return withEstimates({
     hall: hall.shortName,
     date,
     gatheredAt: new Date().toISOString(),
     meals,
     selfServeBars,
     hours,
-  }
+  })
 }
 
 /** Counts every item in a day's menu, across meals and self-serve bars. */

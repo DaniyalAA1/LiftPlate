@@ -80,6 +80,21 @@ describe('accounts', () => {
     expect(screen.queryByRole('button', { name: 'Continue without an account' })).toBeNull()
   })
 
+  it('tells a guest on every other tab that nothing syncs, and leads to the sign-in', async () => {
+    localStorage.setItem('account-guest-v1', '1')
+    await openApp('INITIAL_SESSION', null)
+    const note = (await screen.findByText(/^Not syncing/)).closest('p')!
+    fireEvent.click(note.querySelector('button')!)
+    expect(screen.queryByText(/^Not syncing/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy()
+  })
+
+  it('shows no such note to a signed-in student', async () => {
+    await openApp('SIGNED_IN', session)
+    await screen.findByText(/Signed in as/)
+    expect(screen.queryByText(/^Not syncing/)).toBeNull()
+  })
+
   it('starts Google sign-in from the welcome screen', async () => {
     await openApp('INITIAL_SESSION', null)
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }))

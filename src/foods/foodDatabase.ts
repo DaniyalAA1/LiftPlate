@@ -1,14 +1,13 @@
 // The food database inside the app: about 13,000 USDA foods and 26,000 chain restaurant
-// items (scripts/foods/buildFoodDatabase.ts makes it). It downloads once, about 2 MB, the
-// first time food is searched, and the phone keeps it, so search is instant and works
-// without a signal.
+// items (scripts/foods/buildFoodDatabase.ts makes it), searched and matched here. The app
+// downloads it (foodDatabaseDownload.ts); the menu gatherer reads the USDA part from disk
+// to estimate what dining hall labels leave out (menuEstimates.ts).
 
-import type { NewFood } from '../tracker/foodLog.ts'
-import { MORE_KEYS, moreInfo, roundedMore, type MoreKey } from '../tracker/moreNutrients.ts'
-import { CORE_KEYS, scaleAmounts, unpackAmounts } from './foodAmounts.ts'
-import type { FoundFood, Portion } from './foundFood.ts'
-import restaurantFoodsUrl from './data/restaurantFoods.json?url'
-import usdaFoodsUrl from './data/usdaFoods.json?url'
+// Imports name files as ".js", like other code the daily menu job runs on Vercel.
+import type { NewFood } from '../tracker/foodLog.js'
+import { MORE_KEYS, moreInfo, roundedMore, type MoreKey } from '../tracker/moreNutrients.js'
+import { CORE_KEYS, scaleAmounts, unpackAmounts } from './foodAmounts.js'
+import type { FoundFood, Portion } from './foundFood.js'
 
 type PackedUsda = [id: string, name: string, portions: [string, number][], (number | null)[]]
 type PackedRestaurant = [
@@ -232,10 +231,13 @@ const SIMILAR_SCORE_RANGE = 0.8
 // At least this share of the name's words, and two of them, must match.
 const SIMILAR_WORD_SHARE = 0.6
 // Beyond this difference in where the calories come from, it is a different kind of food.
-const MOST_MACRO_DIFFERENCE = 0.8
+export const MOST_MACRO_DIFFERENCE = 0.8
 
-/** The share of calories from protein, carbs, and fat, for the ones that are known. */
-function macroDifference(food: NewFood, similar: FoundFood): number {
+/**
+ * How differently two foods' calories split between protein, carbs, and fat, from 0 (the
+ * same) up; only the amounts this food knows count.
+ */
+export function macroDifference(food: NewFood, similar: FoundFood): number {
   const perCalorie = [
     ['proteinGrams', 4],
     ['carbGrams', 4],
@@ -249,6 +251,26 @@ function macroDifference(food: NewFood, similar: FoundFood): number {
       sum + Math.abs(share - ((similar.amounts[key] ?? 0) * calories) / similar.amounts.calories)
     )
   }, 0)
+}
+
+/**
+ * The USDA foods whose names are closest to this one, best first, with calories to compare.
+ * Most words of the name must match, so a long name may find nothing.
+ */
+export function namedLike(database: FoodDatabase, like: string): FoundFood[] {
+  const query = [...new Set(queryWords(like))]
+  const mostMissed =
+    query.length <= 2 ? 0 : Math.min(query.length - 2, query.length * (1 - SIMILAR_WORD_SHARE))
+  const matches = database.entries
+    .filter((entry) => entry.restaurantWords === 0)
+    .map((entry) => scoreEntry(entry, query))
+    .filter((match) => match.missed <= mostMissed)
+    .sort((first, second) => second.score - first.score)
+    .slice(0, SIMILAR_COMPARED)
+  return matches
+    .filter((match) => match.score >= matches[0].score - SIMILAR_SCORE_RANGE)
+    .map((match) => match.entry.food())
+    .filter((candidate) => candidate.amounts.calories > 0)
 }
 
 /**
@@ -266,19 +288,7 @@ export function similarFood(
     // A name chosen to stand in for the food is trusted; a shared name is checked.
     if (like !== food.name || macroDifference(food, same) <= MOST_MACRO_DIFFERENCE) return same
   }
-  const query = [...new Set(queryWords(like))]
-  const mostMissed =
-    query.length <= 2 ? 0 : Math.min(query.length - 2, query.length * (1 - SIMILAR_WORD_SHARE))
-  const matches = database.entries
-    .filter((entry) => entry.restaurantWords === 0)
-    .map((entry) => scoreEntry(entry, query))
-    .filter((match) => match.missed <= mostMissed)
-    .sort((first, second) => second.score - first.score)
-    .slice(0, SIMILAR_COMPARED)
-  const [closest] = matches
-    .filter((match) => match.score >= matches[0].score - SIMILAR_SCORE_RANGE)
-    .map((match) => match.entry.food())
-    .filter((candidate) => candidate.amounts.calories > 0)
+  const [closest] = namedLike(database, like)
     .map((candidate) => ({ candidate, difference: macroDifference(food, candidate) }))
     .filter(({ difference }) => difference <= MOST_MACRO_DIFFERENCE)
     .sort((first, second) => first.difference - second.difference)
@@ -325,39 +335,4 @@ export function fillFromSimilar(
     },
     similarTo: similar.name,
   }
-}
-
-let loading: Promise<FoodDatabase | null> | null = null
-
-async function readJson<Data>(url: string): Promise<Data> {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Food database answered with status ${response.status}`)
-  return (await response.json()) as Data
-}
-
-async function download(): Promise<FoodDatabase | null> {
-  try {
-    const [usda, restaurants] = await Promise.all([
-      readJson<PackedDatabase['usda']>(usdaFoodsUrl),
-      readJson<PackedDatabase['restaurants']>(restaurantFoodsUrl),
-    ])
-    return readDatabase({ usda, restaurants })
-  } catch (error) {
-    console.error('The food database did not load', error)
-    return null
-  }
-}
-
-/** Loads the database, once. Null when it cannot be reached; the next call tries again. */
-export async function loadFoodDatabase(): Promise<FoodDatabase | null> {
-  loading ??= download()
-  const database = await loading
-  if (database === null) loading = null
-  return database
-}
-
-/** The food with every number that can be found, or the food as it is when offline. */
-export async function completeFood(food: NewFood, like?: string): Promise<NewFood> {
-  const database = await loadFoodDatabase()
-  return database === null ? food : fillFromSimilar(food, database, like).food
 }

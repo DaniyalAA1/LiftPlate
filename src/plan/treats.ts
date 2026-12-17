@@ -3,10 +3,10 @@
 
 import { isUnwanted, predictLike, type LikeModel } from '../likes/learning.ts'
 import type { Meal, MenuItem, Nutrition, Station } from '../menuTypes.ts'
-import { addMore, scaleMore, type MoreInfo, type MoreNutrients } from '../tracker/moreNutrients.ts'
+import { addMore, scaleMore, type MoreInfo, type MoreKey } from '../tracker/moreNutrients.ts'
 import { MEAL_NAMES, type MealName } from '../profile/profileTypes.ts'
 import { AVOIDABLE_TAGS, restrictionProblems, type Restrictions } from '../profile/restrictions.ts'
-import { totalsOf, type MealBudget, type Plate, type PlatePart } from './plateBuilder.ts'
+import { plateMore, totalsOf, type MealBudget, type Plate, type PlatePart } from './plateBuilder.ts'
 
 export type TreatMode = 'off' | 'days' | 'perWeek'
 export type TreatSize = 'small' | 'medium' | 'large'
@@ -58,13 +58,18 @@ function halfAndHalf(first: number | null, second: number | null): number | null
 }
 
 /** Half of each flavor's extra nutrients, for the ones both labels list. */
-function halfMore(first: MoreNutrients | undefined, second: MoreNutrients | undefined): MoreInfo {
-  if (!first || !second) return {}
-  const { more, moreMissing = [] } = addMore([{ more: first }, { more: second }])
+function halfMore(first: Nutrition, second: Nutrition): MoreInfo {
+  if (!first.more || !second.more) return {}
+  const { more, moreMissing = [] } = addMore([{ more: first.more }, { more: second.more }])
   const both = Object.entries(more ?? {}).filter(
     ([key]) => !moreMissing.some((missing) => missing === key),
   )
-  return { more: scaleMore(Object.fromEntries(both), 0.5) }
+  const half = scaleMore(Object.fromEntries(both), 0.5)
+  // An amount either flavor's label leaves out is still an estimate in the swirl.
+  const estimated = [...(first.moreEstimated ?? []), ...(second.moreEstimated ?? [])].filter(
+    (key, index, keys) => half[key] !== undefined && keys.indexOf(key) === index,
+  )
+  return { more: half, ...(estimated.length > 0 ? { moreEstimated: estimated } : {}) }
 }
 
 /**
@@ -84,8 +89,19 @@ export function softServeChoices(iceCreamBar: Station): MenuItem[] {
       ...vanilla.traits.filter((tag) => chocolate.traits.includes(tag)),
     ]),
   ]
-  const { more: vanillaMore, ...vanillaLabel } = vanilla.nutrition
-  const { more: chocolateMore, ...chocolateLabel } = chocolate.nutrition
+  // The label numbers are averaged; the extra nutrients and their estimates on their own.
+  const {
+    more: _vanillaMore,
+    moreEstimated: _vanillaEstimated,
+    estimatedFrom: _vanillaFrom,
+    ...vanillaLabel
+  } = vanilla.nutrition
+  const {
+    more: _chocolateMore,
+    moreEstimated: _chocolateEstimated,
+    estimatedFrom: _chocolateFrom,
+    ...chocolateLabel
+  } = chocolate.nutrition
   const nutrition = {
     ...Object.fromEntries(
       Object.keys(vanillaLabel).map((key) => [
@@ -96,7 +112,7 @@ export function softServeChoices(iceCreamBar: Station): MenuItem[] {
         ),
       ]),
     ),
-    ...halfMore(vanillaMore, chocolateMore),
+    ...halfMore(vanilla.nutrition, chocolate.nutrition),
   } as Nutrition
   const swirl: MenuItem = { ...vanilla, id: -vanilla.id, name: SWIRL_NAME, traits, nutrition }
   return [...flavors, swirl]
@@ -213,7 +229,7 @@ export function chooseTreat(
       if (calories === null || calories === undefined || calories <= 0) continue
       if (restrictionProblems(item.traits, restrictions).length > 0) continue
       if (isUnwanted(likes, item.name)) continue
-      const like = predictLike(likes, item.name).score
+      const like = predictLike(likes, item.name, item.category).score
       for (const servings of TREAT_SERVING_CHOICES) {
         const total = calories * servings
         if (total < target * TREAT_CALORIE_RANGE.low || total > target * TREAT_CALORIE_RANGE.high) {
@@ -233,6 +249,7 @@ export function chooseTreat(
 /** What is left of the meal's budget for the rest of the plate once the treat is set aside. */
 export function budgetAfterTreat(budget: MealBudget, treat: PlatePart): MealBudget {
   const totals = totalsOf([treat])
+  const treatMore = plateMore([treat])
   const left = (amount: number, used: number) => Math.max(0, amount - used)
   return {
     ...budget,
@@ -242,6 +259,14 @@ export function budgetAfterTreat(budget: MealBudget, treat: PlatePart): MealBudg
     sodiumGoalMilligrams: left(budget.sodiumGoalMilligrams, totals.sodiumMilligrams),
     sugarLimitGrams: left(budget.sugarLimitGrams, totals.sugarGrams),
     saturatedFatLimitGrams: left(budget.saturatedFatLimitGrams, totals.saturatedFatGrams),
+    // The treat uses up some of the limits (cholesterol, trans fat), and the vitamins and
+    // minerals it brings count toward the goals.
+    more: Object.fromEntries(
+      Object.entries(budget.more).map(([key, amount]) => [
+        key,
+        left(amount, treatMore[key as MoreKey] ?? 0),
+      ]),
+    ),
   }
 }
 

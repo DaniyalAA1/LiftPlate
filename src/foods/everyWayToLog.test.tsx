@@ -319,6 +319,12 @@ describe('every way to log a meal on the Menu saves every number', () => {
         .getByRole('progressbar', { name: 'Protein eaten today' })
         .getAttribute('aria-valuenow'),
     ).toBe('54')
+    // Cholesterol has its own bar against the 300 mg daily limit, as on the plates.
+    const cholesterol = screen.getByRole('progressbar', { name: 'Cholesterol eaten today' })
+    expect(cholesterol.getAttribute('aria-valuemax')).toBe('300')
+    expect(cholesterol.getAttribute('aria-valuenow')).toBe(
+      String(Math.round(savedMeal()!.more!.cholesterolMilligrams!)),
+    )
     expect(
       screen.getByText('Vitamins, minerals, and the rest', { selector: '.day-nutrients *' }),
     ).toBeTruthy()

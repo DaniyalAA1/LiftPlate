@@ -139,6 +139,7 @@ describe('budgetAfterTreat', () => {
       sodiumGoalMilligrams: 1150,
       sugarLimitGrams: 29,
       saturatedFatLimitGrams: 13,
+      more: {},
     }
     const treat = chooseTreat(dinner, bars, 'medium', NO_RESTRICTIONS, noLikes)!
     expect(budgetAfterTreat(budget, treat)).toEqual({
@@ -149,6 +150,7 @@ describe('budgetAfterTreat', () => {
       sodiumGoalMilligrams: 1150 - 200,
       sugarLimitGrams: 0,
       saturatedFatLimitGrams: 13 - 8,
+      more: {},
     })
   })
 })

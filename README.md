@@ -44,6 +44,17 @@ npm test
 ```
 
 ```bash
+npx playwright install webkit   # once, to download the iPhone's browser engine
+npm run test:phone              # walks through the app at iPhone size
+```
+
+To stress-test the week plan on real menus, save a week of a hall's menus from the Blob store (named like `isr-2026-12-14.json`) into a folder, then plan and grade the week from its first day. It plans for the test profile's targets, allows one Greek yogurt on a day short of protein, and prints each day and the week against every goal:
+
+```bash
+npx tsx scripts/weekStressTest.ts path/to/menus 2026-12-14
+```
+
+```bash
 npm run lint
 ```
 

@@ -6,6 +6,7 @@ import type { HallDayMenu, MenuItem } from '../menuTypes.ts'
 import type { Profile } from '../profile/profileTypes.ts'
 import { NO_RESTRICTIONS } from '../profile/restrictions.ts'
 import { NO_TREATS } from '../plan/treats.ts'
+import { NO_FOOD_KINDS } from './foodKinds.ts'
 
 function dish(
   id: number,
@@ -83,6 +84,7 @@ const profile: Profile = {
   sweetTreats: NO_TREATS,
   adjustAfterEating: 'partway',
   fiberPriority: 'standard',
+  foodKinds: NO_FOOD_KINDS,
   workoutCalories: 'half',
   snacking: { frequency: 'rarely', usual: [], feeling: 'works' },
 }
@@ -221,6 +223,48 @@ describe('learning what the student likes', () => {
 
     expect(within(plateCard()).queryByText(new RegExp(`× ${mainName}`))).toBeNull()
     expect(within(menuRow(mainName)).getByText(/you rated it 0/)).toBeTruthy()
+  })
+
+  it('drops a dish tapped "Not for me" from every plate, and Profile can bring it back', async () => {
+    render(<App />)
+    await screen.findByRole('region', { name: 'Suggested plates' })
+    const mainName = firstOption()
+      .querySelector('.plate-dish')!
+      .textContent!.replace(/^\d+ × /, '')
+
+    fireEvent.click(
+      within(firstOption()).getByRole('button', { name: `Not for me: never suggest ${mainName}` }),
+    )
+
+    expect(within(plateCard()).queryByText(new RegExp(`× ${mainName}`))).toBeNull()
+    expect(within(plateCard()).getByText(`${mainName} won't be suggested again.`)).toBeTruthy()
+    expect(within(menuRow(mainName)).getByText(/on your never-suggest list/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Profile' }))
+    const list = screen.getByRole('region', { name: 'Never suggest' })
+    fireEvent.click(
+      within(list).getByRole('button', {
+        name: `Remove ${mainName}, so it can be suggested again`,
+      }),
+    )
+    expect(within(list).getByText(`${mainName} can be suggested again.`)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    // Back on the plates, possibly as a top-up protein on another plate too.
+    expect(within(plateCard()).getAllByText(new RegExp(`× ${mainName}`)).length).toBeGreaterThan(0)
+  })
+
+  it('can never suggest a dish from its row on the menu', async () => {
+    render(<App />)
+    await screen.findByRole('region', { name: 'Suggested plates' })
+    const row = menuRow('Beef Chili')
+    fireEvent.click(within(row).getByRole('button', { name: 'Rate' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Never suggest it' }))
+
+    expect(within(menuRow('Beef Chili')).getByText(/on your never-suggest list/)).toBeTruthy()
+    expect(within(plateCard()).queryByText(/× Beef Chili/)).toBeNull()
+    fireEvent.click(within(menuRow('Beef Chili')).getByRole('button', { name: 'Suggest again' }))
+    expect(within(menuRow('Beef Chili')).queryByText(/never-suggest/)).toBeNull()
   })
 
   it('expects the student to like a new beef dish after rating other beef dishes highly', async () => {

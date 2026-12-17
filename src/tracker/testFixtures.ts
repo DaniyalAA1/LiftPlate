@@ -6,6 +6,7 @@ import type { Profile } from '../profile/profileTypes.ts'
 import { NO_RESTRICTIONS } from '../profile/restrictions.ts'
 import type { FoodEntry } from './foodLog.ts'
 import { NO_SNACK_ROUTINE } from './snacks.ts'
+import { NO_FOOD_KINDS } from '../likes/foodKinds.ts'
 
 const date = '2026-11-11'
 
@@ -32,6 +33,7 @@ export const testProfile: Profile = {
   sweetTreats: NO_TREATS,
   adjustAfterEating: 'partway',
   fiberPriority: 'standard',
+  foodKinds: NO_FOOD_KINDS,
   workoutCalories: 'half',
   snacking: NO_SNACK_ROUTINE,
 }
