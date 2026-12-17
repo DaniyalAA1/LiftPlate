@@ -178,18 +178,26 @@ describe('the weekly change', () => {
 describe('checking the weight against the goal', () => {
   const recomp = { ...testProfile, bodyGoal: 'recomp' as const }
 
-  it('calls a recomp on track while weight holds steady', () => {
-    const check = checkWeight(recomp, known(steadyLog(80, 0.1, 28)))
+  it('calls a recomp on track while it loses at its pace, a pound a week', () => {
+    const check = checkWeight(recomp, known(steadyLog(80, -0.45, 28)))
     expect(check.status).toBe('onTrack')
-    expect(check.goalKgPerWeek).toBe(0)
+    expect(check.goalKgPerWeek).toBeCloseTo(-0.45, 5)
     expect(check.calorieChange).toBe(0)
     expect(check.suggestMaintenance).toBe(false)
+    expect(check.targetKgPerWeek).toBeNull()
   })
 
-  it('says a recomp losing half a kilogram a week is eating too little, and how much more', () => {
-    const check = checkWeight(recomp, known(steadyLog(80, -0.5, 28)))
+  it('says a recomp holding steady is eating more than its pace needs', () => {
+    const check = checkWeight(recomp, known(steadyLog(80, 0, 28)))
+    expect(check.status).toBe('eatingTooMuch')
+    // A pound a week is about 500 calories a day; the made-up swings move the fit a little.
+    expect(check.calorieChange).toBeGreaterThanOrEqual(-500)
+    expect(check.calorieChange).toBeLessThanOrEqual(-450)
+  })
+
+  it('says a recomp losing two pounds a week is eating too little', () => {
+    const check = checkWeight(recomp, known(steadyLog(80, -0.9, 28)))
     expect(check.status).toBe('eatingTooLittle')
-    // Half a kilogram a week is about 550 calories a day, capped at a 500 step.
     expect(check.calorieChange).toBe(500)
   })
 
@@ -201,12 +209,12 @@ describe('checking the weight against the goal', () => {
   })
 
   it('works out maintenance from logged food when there is enough of it', () => {
-    const change = known(steadyLog(80, -0.5, 28))
+    const change = known(steadyLog(80, -1, 28))
     const fromFood = checkWeight(recomp, change, Array(10).fill(2400))
     expect(fromFood.fromLoggedFood).toBe(true)
-    // 2,400 eaten while losing about 550 a day: maintenance near 2,950.
-    expect(fromFood.estimatedMaintenance).toBeGreaterThanOrEqual(2900)
-    expect(fromFood.estimatedMaintenance).toBeLessThanOrEqual(3000)
+    // 2,400 eaten while losing about 1,100 a day: maintenance near 3,500.
+    expect(fromFood.estimatedMaintenance).toBeGreaterThanOrEqual(3450)
+    expect(fromFood.estimatedMaintenance).toBeLessThanOrEqual(3550)
     expect(fromFood.suggestMaintenance).toBe(true)
     expect(checkWeight(recomp, change, Array(3).fill(2400)).fromLoggedFood).toBe(false)
   })

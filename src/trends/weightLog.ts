@@ -228,9 +228,13 @@ export type WeightCheck = {
   targetKgPerWeek: number | null
 }
 
-/** The weekly change a goal calls for. Recomp holds weight steady. */
+/**
+ * The weekly change a goal calls for: the pace in the profile, the same one the calorie
+ * target is set from. A recomp loses slowly at its pace (Daniyal, 2026-12-17: "slowly lose
+ * 1 lb a week, i want to lose fat and build muscle").
+ */
 export function goalChangeKgPerWeek(profile: Profile): number {
-  if (profile.bodyGoal === 'recomp' || profile.bodyGoal === 'maintain') return 0
+  if (profile.bodyGoal === 'maintain') return 0
   const pace = profile.paceKgPerWeek > 0 ? profile.paceKgPerWeek : SLOW_PACE_KG_PER_WEEK
   const direction = goalDirection(profile.bodyGoal)
   return direction === 'lose' ? -pace : direction === 'gain' ? pace : 0

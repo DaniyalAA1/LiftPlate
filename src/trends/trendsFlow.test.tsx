@@ -115,21 +115,26 @@ describe('the Trends tab', () => {
     expect(savedProfile().units).toBe('metric')
   })
 
-  it('tells a recomp losing a pound a week that it may be eating too little, and why', () => {
+  it('tells a recomp losing a pound a week, its pace, that it is on track', () => {
     saveProfile({ ...testProfile, bodyGoal: 'recomp' })
     saveWeighIns(-0.45)
     openTrends()
 
     const verdict = screen.getByRole('region', { name: 'Is your eating on track?' })
+    expect(verdict.textContent).toMatch(/On track\./)
+    expect(verdict.textContent).toMatch(/changing −1\.0 lb a week\. Your goal is −1\.0 lb a week\./)
+    expect(verdict.textContent).toMatch(/Keep eating as planned\./)
+    expect(verdict.textContent).not.toMatch(/Your daily target/)
+  })
+
+  it('tells a recomp losing two pounds a week that it may be eating too little', () => {
+    saveProfile({ ...testProfile, bodyGoal: 'recomp' })
+    saveWeighIns(-0.9)
+    openTrends()
+
+    const verdict = screen.getByRole('region', { name: 'Is your eating on track?' })
     expect(verdict.textContent).toMatch(/You may be eating too little\./)
-    expect(verdict.textContent).toMatch(/changing −1\.0 lb a week/)
-    expect(verdict.textContent).toMatch(/Your goal is holding steady/)
     expect(verdict.textContent).toMatch(/Try about 500 more calories a day/)
-    // The target is a 1 lb a week deficit, so the loss comes from the plan, not the formula.
-    expect(verdict.textContent).toMatch(
-      /Your daily target, 2,360 calories, is 500 under your maintenance of 2,860.*about −1\.0 lb a week/,
-    )
-    expect(within(verdict).queryByRole('button', { name: /as my maintenance/ })).toBeNull()
   })
 
   it('offers a maintenance from the weight trend when eating to target misses the goal', () => {

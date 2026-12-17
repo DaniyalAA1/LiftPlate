@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { openOnPhone, openTab } from './phone.ts'
 
-/** Three weeks of morning weigh-ins up to December 16, losing about a pound a week. */
+/** Three weeks of morning weigh-ins up to December 16, losing about a pound a week: a recomp's pace. */
 function threeWeeksLosing() {
   return Array.from({ length: 21 }, (_, index) => {
     const date = new Date(Date.UTC(2026, 10, 26 + index)).toISOString().slice(0, 10)
@@ -31,7 +31,7 @@ test('logs a weight in pounds and shows the trend and the verdict on the Trends 
   ).toBeVisible()
 
   const verdict = page.getByRole('region', { name: 'Is your eating on track?' })
-  await expect(verdict).toContainText('You may be eating too little.')
+  await expect(verdict).toContainText('On track.')
   await expect(page.getByRole('img', { name: /Your weight from/ })).toBeVisible()
 
   await page.getByRole('button', { name: '3 months' }).click()
