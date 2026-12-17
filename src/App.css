@@ -4109,3 +4109,110 @@ h2 .workout-name-button {
   color: var(--notice-text);
   font-size: 0.9rem;
 }
+
+/* The Trends tab: weigh-ins, their trend, and calories beside them. */
+.trend-ranges {
+  margin-bottom: 4px;
+}
+
+.trend-ranges button {
+  padding-inline: 4px;
+  font-size: 0.85rem;
+}
+
+.trend-chart + h3,
+.trend-ranges + h3 {
+  margin-top: 16px;
+}
+
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.trend-key-dot {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.trend-key-line {
+  width: 18px;
+  height: 0;
+  margin-left: 8px;
+  border-top: 2px solid var(--purple);
+}
+
+.trend-key-target {
+  width: 18px;
+  height: 0;
+  border-top: 2px dashed var(--ink);
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--purple);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Hollow, so the trend line shows through where they overlap. */
+.trend-dot {
+  fill: var(--card);
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.trend-dot.is-selected {
+  stroke: var(--ink);
+}
+
+.calorie-bar {
+  fill: var(--teal);
+}
+
+/* Today's total is still growing. */
+.calorie-bar.is-today {
+  fill: color-mix(in srgb, var(--teal) 45%, var(--card));
+}
+
+.calorie-bar.is-selected {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.target-line {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.trend-verdict {
+  padding: 10px 12px;
+  border-left: 4px solid var(--success);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--success) 10%, var(--card));
+}
+
+.trend-verdict.is-off {
+  border-left-color: var(--notice-text);
+  background: var(--notice);
+  color: var(--notice-text);
+}
+
+.trend-maintenance p {
+  margin: 8px 0;
+}
+
+/* Two boxes, not the usual three: the date needs room for "12/17/2026". */
+.weigh-in-form .macro-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}

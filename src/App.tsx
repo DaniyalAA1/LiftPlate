@@ -32,7 +32,6 @@ import type { HallDayMenu } from './menuTypes.ts'
 import { ClearProfileSection } from './profile/ClearProfileSection.tsx'
 import type { Backup } from './profile/profileBackup.ts'
 import { clearProfile, loadProfile, saveProfile } from './profile/profileStorage.ts'
-import type { Profile } from './profile/profileTypes.ts'
 import { ProfileScreen } from './profile/ProfileScreen.tsx'
 import { TabBar, type ScreenId } from './TabBar.tsx'
 import {
@@ -62,6 +61,17 @@ import { loadProgram, saveProgram } from './train/programStorage.ts'
 import type { Program } from './train/programs.ts'
 import { loadSessions, saveSessions, type WorkoutSession } from './train/sessions.ts'
 import { TrainScreen } from './train/TrainScreen.tsx'
+import { TrendsScreen } from './trends/TrendsScreen.tsx'
+import {
+  currentTrendKg,
+  loadWeightLog,
+  logWeight,
+  removeWeight,
+  saveWeightLog,
+  type WeightEntry,
+} from './trends/weightLog.ts'
+import { useCampusDate } from './useCampusDate.ts'
+import type { Profile, Units } from './profile/profileTypes.ts'
 
 function App() {
   const [screen, setScreen] = useState<ScreenId>('menu')
@@ -87,6 +97,12 @@ function App() {
   const [trainingPlan, setTrainingPlan] = useState<Program | null>(() => loadProgram())
   const [trainingSessions, setTrainingSessions] = useState<WorkoutSession[]>(() => loadSessions())
   const [myWorkouts, setMyWorkouts] = useState<MyWorkouts>(() => loadMyWorkouts())
+  const [weightLog, setWeightLog] = useState<WeightEntry[]>(() => loadWeightLog())
+  // Units for weigh-ins before there is a profile to keep them in.
+  const [unitsWithoutProfile, setUnitsWithoutProfile] = useState<Units>('imperial')
+  // Changing this rebuilds the profile form, so a weight or setting changed elsewhere shows in it.
+  const [profileChanges, setProfileChanges] = useState(0)
+  const today = useCampusDate()
 
   // Phones keep a page open in the background. When it comes back on screen, look at
   // the clock again, so a meal logged 20 minutes ago is asked about without a reload.
@@ -122,6 +138,7 @@ function App() {
       trainingPlan,
       trainingSessions,
       myWorkouts,
+      weightLog,
     }),
     [
       profile,
@@ -132,6 +149,7 @@ function App() {
       trainingPlan,
       trainingSessions,
       myWorkouts,
+      weightLog,
     ],
   )
   const account = useAccount(accountData, (replacement) => {
@@ -143,6 +161,7 @@ function App() {
     setTrainingPlan(replacement.trainingPlan)
     setTrainingSessions(replacement.trainingSessions)
     setMyWorkouts(replacement.myWorkouts)
+    setWeightLog(replacement.weightLog)
     setAccountDataVersion((previous) => previous + 1)
   })
 
@@ -238,6 +257,36 @@ function App() {
     return saveProfile(updated)
   }
 
+  /** Saves a profile changed outside its form, and rebuilds the form to show it. */
+  function saveProfileFromElsewhere(updated: Profile): boolean {
+    const saved = handleSave(updated)
+    setProfileChanges((previous) => previous + 1)
+    return saved
+  }
+
+  // The profile's weight follows the trend, so one salty morning doesn't move the targets.
+  function handleChangeWeights(updated: WeightEntry[]) {
+    setWeightLog(updated)
+    saveWeightLog(updated)
+    const trendKg = currentTrendKg(updated)
+    if (profile !== null && trendKg !== null && Math.abs(trendKg - profile.weightKg) >= 0.05) {
+      saveProfileFromElsewhere({ ...profile, weightKg: Math.round(trendKg * 100) / 100 })
+    }
+  }
+
+  function handleChangeUnits(units: Units) {
+    if (profile === null) setUnitsWithoutProfile(units)
+    else if (units !== profile.units) saveProfileFromElsewhere({ ...profile, units })
+  }
+
+  function handleUseMaintenance(calories: number): boolean {
+    if (profile === null) return false
+    return saveProfileFromElsewhere({
+      ...profile,
+      ownMaintenance: { calories, source: 'weightTracking' },
+    })
+  }
+
   function handleClearProfile() {
     setProfile(null)
     clearProfile()
@@ -323,10 +372,22 @@ function App() {
                 onChangeMyWorkouts={handleChangeMyWorkouts}
               />
             </div>
+            <div className="screen screen-middle" hidden={screen !== 'trends'}>
+              <TrendsScreen
+                profile={profile}
+                today={today}
+                units={profile?.units ?? unitsWithoutProfile}
+                weights={weightLog}
+                onLogWeight={(date, kg) => handleChangeWeights(logWeight(weightLog, date, kg))}
+                onRemoveWeight={(date) => handleChangeWeights(removeWeight(weightLog, date))}
+                onChangeUnits={handleChangeUnits}
+                onUseMaintenance={handleUseMaintenance}
+              />
+            </div>
             <div className="screen screen-right" hidden={screen !== 'profile'}>
               <AccountSection account={account} />
               <ProfileScreen
-                key={`${restoreCount}-${accountDataVersion}`}
+                key={`${restoreCount}-${accountDataVersion}-${profileChanges}`}
                 signedIn={signedIn}
                 justRestored={restoreCount > 0}
                 savedProfile={profile}

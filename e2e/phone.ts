@@ -106,6 +106,6 @@ export async function openOnPhone(page: Page, options: PhoneOptions) {
 }
 
 /** Opens a tab from the bar at the bottom. */
-export async function openTab(page: Page, name: 'Menu' | 'Today' | 'Train' | 'Profile') {
+export async function openTab(page: Page, name: 'Menu' | 'Today' | 'Train' | 'Trends' | 'Profile') {
   await page.locator('.tab-bar').getByRole('button', { name }).click()
 }

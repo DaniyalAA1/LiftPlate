@@ -78,7 +78,7 @@ const MAX_WEEKLY_LOSS_FRACTION = 0.01
 const LEAN_GAIN_DAILY_CALORIES = 500
 // Profiles saved when the muscle-building goals had a fixed 250-calorie change have no
 // pace of their own, so they keep that: about 0.5 lb a week.
-const SLOW_PACE_KG_PER_WEEK = (250 * DAYS_PER_WEEK) / CALORIES_PER_KG
+export const SLOW_PACE_KG_PER_WEEK = (250 * DAYS_PER_WEEK) / CALORIES_PER_KG
 const LOSING_GOALS: BodyGoal[] = ['loseFat', 'recomp']
 const GAINING_GOALS: BodyGoal[] = ['buildMuscle', 'gainWeight']
 // Commonly cited floors below which a diet should be medically supervised.

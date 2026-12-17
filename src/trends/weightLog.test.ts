@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import { testProfile } from '../tracker/testFixtures.ts'
+import { addDays } from '../tracker/weekReport.ts'
+import {
+  checkWeight,
+  currentTrendKg,
+  formatWeeklyChange,
+  formatWeight,
+  logWeight,
+  mergeWeightLogs,
+  readWeightLog,
+  typedWeightKg,
+  weeklyChange,
+  weightTrend,
+  type WeightEntry,
+} from './weightLog.ts'
+
+const TODAY = '2026-12-17'
+
+/** A weigh-in every day for `days` days up to today, changing `kgPerWeek`, with a wobble. */
+function steadyLog(startKg: number, kgPerWeek: number, days: number): WeightEntry[] {
+  return Array.from({ length: days }, (_, index) => ({
+    date: addDays(TODAY, index - days + 1),
+    // Water and salt: alternate days half a kilogram up and down.
+    kg: startKg + (kgPerWeek / 7) * index + (index % 2 === 0 ? 0.5 : -0.5),
+  }))
+}
+
+function known(entries: WeightEntry[]) {
+  const change = weeklyChange(entries, TODAY)
+  if (change.kind !== 'known') throw new Error('expected a known change')
+  return change
+}
+
+describe('the weight log', () => {
+  it('keeps one weigh-in a day, oldest first, and logging a day again replaces it', () => {
+    let log = logWeight([], '2026-12-17', 80)
+    log = logWeight(log, '2026-12-15', 81)
+    log = logWeight(log, '2026-12-17', 79.5)
+    expect(log).toEqual([
+      { date: '2026-12-15', kg: 81 },
+      { date: '2026-12-17', kg: 79.5 },
+    ])
+  })
+
+  it('drops damaged weigh-ins from storage', () => {
+    expect(
+      readWeightLog([
+        { date: '2026-12-15', kg: 95 },
+        { date: 'yesterday', kg: 95 },
+        { date: '2026-12-16', kg: 5 },
+        { date: '2026-12-16', kg: '95' },
+      ]),
+    ).toEqual([{ date: '2026-12-15', kg: 95 }])
+    expect(readWeightLog('not a list')).toEqual([])
+  })
+
+  it("keeps the account's weigh-in when both have the same day", () => {
+    expect(
+      mergeWeightLogs(
+        [
+          { date: '2026-12-14', kg: 90 },
+          { date: '2026-12-15', kg: 91 },
+        ],
+        [{ date: '2026-12-15', kg: 95 }],
+      ),
+    ).toEqual([
+      { date: '2026-12-14', kg: 90 },
+      { date: '2026-12-15', kg: 95 },
+    ])
+  })
+
+  it('reads pounds or kilograms as typed', () => {
+    expect(typedWeightKg('180', 'imperial')).toBeCloseTo(81.65, 2)
+    expect(typedWeightKg('81.6', 'metric')).toBe(81.6)
+    expect(typedWeightKg('', 'imperial')).toBeNull()
+    expect(typedWeightKg('heavy', 'imperial')).toBeNull()
+    expect(formatWeight(81.65, 'imperial')).toBe('180.0 lb')
+    expect(formatWeeklyChange(-0.2, 'imperial')).toBe('−0.4 lb a week')
+    expect(formatWeeklyChange(0.1, 'metric')).toBe('+0.1 kg a week')
+  })
+})
+
+describe('the trend', () => {
+  it('moves only a little after one heavy morning', () => {
+    const log = [
+      { date: '2026-12-14', kg: 80 },
+      { date: '2026-12-15', kg: 80 },
+      { date: '2026-12-16', kg: 82 },
+    ]
+    expect(currentTrendKg(log)).toBeCloseTo(80.2, 5)
+  })
+
+  it('counts missed days as time, catching up more after a gap', () => {
+    const daily = weightTrend([
+      { date: '2026-12-01', kg: 80 },
+      { date: '2026-12-02', kg: 81 },
+    ])
+    const weekLater = weightTrend([
+      { date: '2026-12-01', kg: 80 },
+      { date: '2026-12-08', kg: 81 },
+    ])
+    expect(daily[1].trendKg).toBeCloseTo(80.1, 5)
+    expect(weekLater[1].trendKg).toBeGreaterThan(80.5)
+  })
+})
+
+describe('the weekly change', () => {
+  it('waits for enough weigh-ins over enough days', () => {
+    expect(weeklyChange(steadyLog(80, 0, 3), TODAY)).toEqual({
+      kind: 'notEnough',
+      weighIns: 3,
+      spanDays: 2,
+    })
+    expect(weeklyChange(steadyLog(80, 0, 8), TODAY).kind).toBe('notEnough')
+    expect(weeklyChange(steadyLog(80, 0, 11), TODAY).kind).toBe('known')
+  })
+
+  it('sees through daily swings to the real rate', () => {
+    expect(known(steadyLog(80, -0.5, 28)).kgPerWeek).toBeCloseTo(-0.5, 1)
+    expect(known(steadyLog(80, 0, 28)).kgPerWeek).toBeCloseTo(0, 1)
+  })
+
+  it('uses only the last four weeks', () => {
+    const oldLoss = steadyLog(100, -1, 60).map((entry) =>
+      entry.date < addDays(TODAY, -27) ? entry : { ...entry, kg: 92 },
+    )
+    expect(known(oldLoss).kgPerWeek).toBeCloseTo(0, 1)
+  })
+})
+
+describe('checking the weight against the goal', () => {
+  const recomp = { ...testProfile, bodyGoal: 'recomp' as const }
+
+  it('calls a recomp on track while weight holds steady', () => {
+    const check = checkWeight(recomp, known(steadyLog(80, 0.1, 28)))
+    expect(check.status).toBe('onTrack')
+    expect(check.goalKgPerWeek).toBe(0)
+    expect(check.calorieChange).toBe(0)
+    expect(check.suggestMaintenance).toBe(false)
+  })
+
+  it('says a recomp losing half a kilogram a week is eating too little, and how much more', () => {
+    const check = checkWeight(recomp, known(steadyLog(80, -0.5, 28)))
+    expect(check.status).toBe('eatingTooLittle')
+    // Half a kilogram a week is about 550 calories a day, capped at a 500 step.
+    expect(check.calorieChange).toBe(500)
+  })
+
+  it('says gaining faster than the goal is eating too much', () => {
+    const bulk = { ...testProfile, bodyGoal: 'buildMuscle' as const, paceKgPerWeek: 0.25 }
+    const check = checkWeight(bulk, known(steadyLog(80, 0.75, 28)))
+    expect(check.status).toBe('eatingTooMuch')
+    expect(check.calorieChange).toBeLessThan(0)
+  })
+
+  it('works out maintenance from logged food when there is enough of it', () => {
+    const change = known(steadyLog(80, -0.5, 28))
+    const fromFood = checkWeight(recomp, change, Array(10).fill(2400))
+    expect(fromFood.fromLoggedFood).toBe(true)
+    // 2,400 eaten while losing about 550 a day: maintenance near 2,950.
+    expect(fromFood.estimatedMaintenance).toBeGreaterThanOrEqual(2900)
+    expect(fromFood.estimatedMaintenance).toBeLessThanOrEqual(3000)
+    expect(fromFood.suggestMaintenance).toBe(true)
+    expect(checkWeight(recomp, change, Array(3).fill(2400)).fromLoggedFood).toBe(false)
+  })
+})

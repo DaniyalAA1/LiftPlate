@@ -110,17 +110,17 @@ export const EMPTY_FORM: ProfileFormValues = {
 
 export const GOAL_TEXT_MAX_LENGTH = 300
 const CM_PER_INCH = 2.54
-const KG_PER_POUND = 0.45359237
+export const KG_PER_POUND = 0.45359237
 const MIN_AGE = 13
 const MAX_AGE = 100
 const MIN_HEIGHT_CM = 120
 const MAX_HEIGHT_CM = 245
 const MIN_BODY_FAT_PERCENT = 3
 const MAX_BODY_FAT_PERCENT = 60
-const MIN_WEIGHT_KG = 30
+export const MIN_WEIGHT_KG = 30
 // World Health Organization and CDC: under 18.5 is underweight.
 const LOWEST_HEALTHY_BMI = 18.5
-const MAX_WEIGHT_KG = 320
+export const MAX_WEIGHT_KG = 320
 // Own maintenance: below 1,000 or above 7,000 a day is almost certainly a typo.
 export const MIN_OWN_MAINTENANCE = 1000
 export const MAX_OWN_MAINTENANCE = 7000

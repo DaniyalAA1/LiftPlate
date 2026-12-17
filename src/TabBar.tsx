@@ -6,6 +6,7 @@ const SCREENS = [
   { id: 'menu', label: 'Menu' },
   { id: 'today', label: 'Today' },
   { id: 'train', label: 'Train' },
+  { id: 'trends', label: 'Trends' },
   { id: 'profile', label: 'Profile' },
 ] as const
 
@@ -69,6 +70,13 @@ function TabIcon({ screen }: { screen: ScreenId }) {
           <rect x="4" y="6" width="4" height="12" rx="1" />
           <rect x="16" y="6" width="4" height="12" rx="1" />
           <path d="M8 12h8M2 10v4M22 10v4" />
+        </>
+      )}
+      {screen === 'trends' && (
+        // A line chart going up and down.
+        <>
+          <path d="M3 3v18h18" />
+          <path d="M7 15l4-5 3 3 5-6" />
         </>
       )}
       {screen === 'profile' && (
