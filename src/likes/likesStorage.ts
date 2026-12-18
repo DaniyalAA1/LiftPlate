@@ -52,11 +52,16 @@ export type NewLoggedMeal = MoreInfo & {
   nutrientsIncomplete?: boolean
 }
 
+/** A treat added to a meal, or a planned one skipped, by the student. */
+export type TreatChoice = { date: string; mealName: string; want: boolean }
+
 export type LikesData = {
   meals: LoggedMeal[]
   ratings: DishRating[]
   /** Dishes never to suggest, by name as the menu shows it, oldest first. */
   blocked: string[]
+  /** Treats added to or taken off meals; missing on older saves. */
+  treatChoices?: TreatChoice[]
 }
 
 export const NO_LIKES: LikesData = { meals: [], ratings: [], blocked: [] }
@@ -107,6 +112,55 @@ export function readLikes(stored: unknown): LikesData {
       : [],
     ratings: Array.isArray(likes.ratings) ? likes.ratings.filter(isValidRating) : [],
     blocked: readBlocked(likes.blocked),
+    ...(Array.isArray(likes.treatChoices)
+      ? { treatChoices: likes.treatChoices.filter(isValidTreatChoice) }
+      : {}),
+  }
+}
+
+const DATE_TEXT = /^\d{4}-\d{2}-\d{2}$/
+// Choices older than this are dropped when a new one is made, so the list stays short.
+const TREAT_CHOICE_DAYS_KEPT = 60
+
+function isValidTreatChoice(value: unknown): value is TreatChoice {
+  const choice = value as TreatChoice
+  return (
+    typeof choice?.date === 'string' &&
+    DATE_TEXT.test(choice.date) &&
+    typeof choice.mealName === 'string' &&
+    choice.mealName !== '' &&
+    typeof choice.want === 'boolean'
+  )
+}
+
+/** The student's own choice about a treat with this meal, or null for none. */
+export function treatChoiceFor(likes: LikesData, date: string, mealName: string): boolean | null {
+  return (
+    likes.treatChoices?.find((choice) => choice.date === date && choice.mealName === mealName)
+      ?.want ?? null
+  )
+}
+
+/**
+ * Adds a treat to a meal (want true), skips a planned one (false), or goes back to what
+ * the profile plans (null). Choices from more than two months before are let go.
+ */
+export function chooseTreatFor(
+  likes: LikesData,
+  date: string,
+  mealName: string,
+  want: boolean | null,
+): LikesData {
+  const [year, month, day] = date.split('-').map(Number)
+  const oldest = new Date(Date.UTC(year, month - 1, day - TREAT_CHOICE_DAYS_KEPT))
+    .toISOString()
+    .slice(0, 10)
+  const others = (likes.treatChoices ?? []).filter(
+    (choice) => !(choice.date === date && choice.mealName === mealName) && choice.date >= oldest,
+  )
+  return {
+    ...likes,
+    treatChoices: want === null ? others : [...others, { date, mealName, want }],
   }
 }
 

@@ -16,6 +16,7 @@ import { useLikes } from './likes/likesContext.ts'
 import { mealsToRate } from './likes/likesStorage.ts'
 import { RatingPrompt } from './likes/RatingPrompt.tsx'
 import { SuggestedPlate } from './plan/SuggestedPlate.tsx'
+import { HomeScreen } from './home/HomeScreen.tsx'
 import { WeekPlanView } from './plan/WeekPlanView.tsx'
 import { WholeDayPlan } from './plan/WholeDay.tsx'
 import type { Profile } from './profile/profileTypes.ts'
@@ -244,7 +245,12 @@ function MenuView({ menu, clock, profile, onOpenProfile, onSaveProfile }: MenuVi
 export function MenuScreen({ usualHallId, onChooseUsualHall, ...menuProps }: MenuScreenProps) {
   // Looking at another hall is just for this visit; the usual hall stays the default.
   const [selectedHallId, setSelectedHallId] = useState(usualHallId)
-  const [view, setView] = useState<'today' | 'week'>('today')
+  // Home & out is kept between visits, so over break the Menu opens on it.
+  const [view, setView] = useState<MenuView>(loadMenuView)
+  function show(next: MenuView) {
+    setView(next)
+    saveMenuView(next)
+  }
 
   if (usualHallId === null || selectedHallId === null) {
     return (
@@ -259,17 +265,72 @@ export function MenuScreen({ usualHallId, onChooseUsualHall, ...menuProps }: Men
   return (
     <>
       <nav className="segmented today-view-switch" aria-label="Show">
-        <button type="button" aria-pressed={view === 'today'} onClick={() => setView('today')}>
+        <button type="button" aria-pressed={view === 'today'} onClick={() => show('today')}>
           Today's menu
         </button>
-        <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>
+        <button type="button" aria-pressed={view === 'week'} onClick={() => show('week')}>
           Week plan
         </button>
+        <button type="button" aria-pressed={view === 'home'} onClick={() => show('home')}>
+          Home & out
+        </button>
       </nav>
+      {view === 'home' ? (
+        <HomeScreen profile={menuProps.profile} onOpenProfile={menuProps.onOpenProfile} />
+      ) : (
+        <HallViews
+          view={view}
+          usualHallId={usualHallId}
+          selectedHallId={selectedHallId}
+          onSelect={setSelectedHallId}
+          onChooseUsualHall={onChooseUsualHall}
+          menuProps={menuProps}
+        />
+      )}
+    </>
+  )
+}
+
+type MenuView = 'today' | 'week' | 'home'
+const MENU_VIEW_KEY = 'menu-view-v1'
+
+function loadMenuView(): MenuView {
+  try {
+    return localStorage.getItem(MENU_VIEW_KEY) === 'home' ? 'home' : 'today'
+  } catch {
+    return 'today'
+  }
+}
+
+function saveMenuView(view: MenuView) {
+  try {
+    localStorage.setItem(MENU_VIEW_KEY, view)
+  } catch {
+    // Private browsing may refuse; the choice then lasts only this visit.
+  }
+}
+
+function HallViews({
+  view,
+  usualHallId,
+  selectedHallId,
+  onSelect,
+  onChooseUsualHall,
+  menuProps,
+}: {
+  view: 'today' | 'week'
+  usualHallId: string
+  selectedHallId: string
+  onSelect: (hallId: string) => void
+  onChooseUsualHall: (hallId: string) => void
+  menuProps: Omit<MenuScreenProps, 'usualHallId' | 'onChooseUsualHall'>
+}) {
+  return (
+    <>
       <HallPicker
         usualHallId={usualHallId}
         selectedHallId={selectedHallId}
-        onSelect={setSelectedHallId}
+        onSelect={onSelect}
         onMakeUsual={onChooseUsualHall}
       />
       {/* The key starts each hall fresh, since halls serve different meals. */}

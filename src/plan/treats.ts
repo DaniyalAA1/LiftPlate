@@ -9,7 +9,7 @@ import { MEAL_NAMES, type MealName } from '../profile/profileTypes.ts'
 import { AVOIDABLE_TAGS, restrictionProblems, type Restrictions } from '../profile/restrictions.ts'
 import { plateMore, totalsOf, type MealBudget, type Plate, type PlatePart } from './plateBuilder.ts'
 
-export type TreatMode = 'off' | 'days' | 'perWeek'
+export type TreatMode = 'off' | 'anytime' | 'days' | 'perWeek'
 export type TreatSize = 'small' | 'medium' | 'large'
 export type Weekday = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'
 
@@ -27,6 +27,7 @@ export const NO_TREATS: TreatSettings = { mode: 'off', days: [], perWeek: 2, siz
 
 export const TREAT_MODES: { value: TreatMode; label: string }[] = [
   { value: 'off', label: 'Off' },
+  { value: 'anytime', label: 'Whenever I want, at any meal' },
   { value: 'days', label: 'On days I choose' },
   { value: 'perWeek', label: 'A number of times a week' },
 ]
@@ -42,6 +43,14 @@ export const MAX_TREATS_PER_WEEK = 7
 
 // A treat may land this far from its size: a cookie is not exactly 250 calories.
 const TREAT_CALORIE_RANGE = { low: 0.6, high: 1.3 }
+// When nothing lands in that range, a smaller treat down to this share beats none: one soft
+// serve (110 calories) on a medium day, when two would pass the day's sugar share.
+const SMALLER_TREAT_LOW = 0.4
+// What a treat's sodium and saturated fat cost its score, per milligram and gram. Both crowd
+// protein out of the day: on ISR 2026-12-15, a peach pie (300 mg, 7 g) cost 38 g of protein
+// where a brownie (70 mg, 0.5 g) cost little.
+const TREAT_SODIUM_COST = 1 / 500
+const TREAT_SATURATED_FAT_COST = 1 / 10
 const TREAT_SERVING_CHOICES = [1, 2, 3]
 // A treat may use at most this share of the day's added-sugar and saturated-fat limits.
 // Two soft serves (32 g of sugar) left a 36 g day 4 g for both plates, so the plates shrank
@@ -145,15 +154,23 @@ export function treatMealName(mealsEaten: MealName[]): MealName | null {
   return eaten.length > 0 ? eaten[eaten.length - 1] : null
 }
 
-/** Whether this meal gets a treat, given the treats already logged this week. */
+/**
+ * Whether this meal gets a treat, given the treats already logged this week. The student's
+ * own choice for this meal wins: a treat added to any meal, or a planned one skipped
+ * (Daniyal, 2026-12-17: "sometimes I dont want it sometimes I do"). Without one, "anytime"
+ * plans none, and the schedules put it with the last meal of the day.
+ */
 export function treatIsDue(
   settings: TreatSettings,
   mealName: string,
   mealsEaten: MealName[],
   date: string,
   treatsThisWeek: number,
+  chosen: boolean | null = null,
 ): boolean {
-  if (settings.mode === 'off' || mealName !== treatMealName(mealsEaten)) return false
+  if (settings.mode === 'off') return false
+  if (chosen !== null) return chosen
+  if (settings.mode === 'anytime' || mealName !== treatMealName(mealsEaten)) return false
   if (settings.mode === 'days') return settings.days.includes(weekdayOf(date))
   return treatsThisWeek < settings.perWeek
 }
@@ -178,10 +195,12 @@ export function nextTreatNote(
   mealsEaten: MealName[],
   date: string,
   treatsThisWeek: number,
+  chosen: boolean | null = null,
 ): string | null {
   const treatMeal = treatMealName(mealsEaten)
-  if (settings.mode === 'off' || treatMeal === null) return null
-  if (treatIsDue(settings, mealName, mealsEaten, date, treatsThisWeek)) return null
+  if (settings.mode === 'off' || settings.mode === 'anytime' || treatMeal === null) return null
+  if (chosen === false) return 'Treat skipped this time.'
+  if (treatIsDue(settings, mealName, mealsEaten, date, treatsThisWeek, chosen)) return null
   const meal = treatMeal.toLowerCase()
   if (settings.mode === 'perWeek') {
     const count = `Treats this week: ${treatsThisWeek} of ${settings.perWeek}`
@@ -234,35 +253,46 @@ export function chooseTreat(
         ]
       : []),
   ]
-  let best: { part: PlatePart; score: number } | null = null
-  for (const { station, items } of sources) {
-    for (const item of items) {
-      const calories = item.nutrition?.calories
-      if (calories === null || calories === undefined || calories <= 0) continue
-      if (restrictionProblems(item.traits, restrictions).length > 0) continue
-      if (isUnwanted(likes, item.name)) continue
-      const like = predictLike(likes, item.name, item.category).score
-      for (const servings of TREAT_SERVING_CHOICES) {
-        const total = calories * servings
-        if (total < target * TREAT_CALORIE_RANGE.low || total > target * TREAT_CALORIE_RANGE.high) {
-          continue
-        }
-        const sugar = (sugarTowardLimit(item.nutrition!) ?? 0) * servings
-        const saturatedFat = (item.nutrition!.saturatedFatGrams ?? 0) * servings
-        if (
-          sugar > dayLimits.sugarGrams * TREAT_LIMIT_SHARE ||
-          saturatedFat > dayLimits.saturatedFatGrams * TREAT_LIMIT_SHARE
-        ) {
-          continue
-        }
-        // Likes from -1 to 1, minus up to about 0.6 for landing off the size.
-        const score = (like - 5) / 5 - (2 * Math.abs(total - target)) / target
-        if (best === null || score > best.score) {
-          best = { part: { role: 'treat', item, stationName: station.name, servings, like }, score }
+  const pick = (low: number) => {
+    let best: { part: PlatePart; score: number } | null = null
+    for (const { station, items } of sources) {
+      for (const item of items) {
+        const calories = item.nutrition?.calories
+        if (calories === null || calories === undefined || calories <= 0) continue
+        if (restrictionProblems(item.traits, restrictions).length > 0) continue
+        if (isUnwanted(likes, item.name)) continue
+        const like = predictLike(likes, item.name, item.category).score
+        for (const servings of TREAT_SERVING_CHOICES) {
+          const total = calories * servings
+          if (total < target * low || total > target * TREAT_CALORIE_RANGE.high) continue
+          const sugar = (sugarTowardLimit(item.nutrition!) ?? 0) * servings
+          const saturatedFat = (item.nutrition!.saturatedFatGrams ?? 0) * servings
+          const sodium = (item.nutrition!.sodiumMilligrams ?? 0) * servings
+          if (
+            sugar > dayLimits.sugarGrams * TREAT_LIMIT_SHARE ||
+            saturatedFat > dayLimits.saturatedFatGrams * TREAT_LIMIT_SHARE
+          ) {
+            continue
+          }
+          // Likes from -1 to 1, minus up to about 0.6 for landing off the size, and what its
+          // sodium and saturated fat take from the rest of the day.
+          const score =
+            (like - 5) / 5 -
+            (2 * Math.abs(total - target)) / target -
+            sodium * TREAT_SODIUM_COST -
+            saturatedFat * TREAT_SATURATED_FAT_COST
+          if (best === null || score > best.score) {
+            best = {
+              part: { role: 'treat', item, stationName: station.name, servings, like },
+              score,
+            }
+          }
         }
       }
     }
+    return best
   }
+  const best = pick(TREAT_CALORIE_RANGE.low) ?? pick(SMALLER_TREAT_LOW)
   return best?.part ?? null
 }
 

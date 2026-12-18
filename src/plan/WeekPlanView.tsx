@@ -11,6 +11,8 @@ import {
 } from '../tracker/nutrients.ts'
 import { MoreNutrientList } from '../tracker/FoodLabel.tsx'
 import { snackAllowance, snackToClose, type SnackSuggestion } from '../tracker/snacks.ts'
+import { useFoodLog } from '../tracker/foodLogContext.ts'
+import type { SavedFood } from '../tracker/savedFoods.ts'
 import { PlateParts } from './SuggestedPlate.tsx'
 import { WeekCalendar, WeekScorecard } from './WeekGlance.tsx'
 import { useWeekPlan, type WeekPlanState } from './useWeekPlan.ts'
@@ -69,6 +71,7 @@ export function WeekPlanView({ hallId, profile, onOpenProfile }: WeekPlanViewPro
 
 function WeekPlanDays({ hallId, profile }: { hallId: string; profile: Profile }) {
   const plan = useWeekPlan(hallId, profile)
+  const savedFoods = useFoodLog().saved
   const { days } = plan
   const hasMenu = (day: WeekPlanDay) => day.meals.some((meal) => meal.status !== 'noMenu')
   const withMenus = days.filter(hasMenu)
@@ -114,7 +117,7 @@ function WeekPlanDays({ hallId, profile }: { hallId: string; profile: Profile })
           plan={plan}
           usualHallId={hallId}
           startsOpen={day.date === openDate}
-          snack={daySnack(profile, day)}
+          snack={daySnack(profile, day, savedFoods)}
         />
       ))}
     </>
@@ -127,7 +130,11 @@ function snackRoom(profile: Profile, day: WeekPlanDay): number {
 }
 
 /** A snack for a full day whose meals can't reach its protein or calories; else null. */
-function daySnack(profile: Profile, day: WeekPlanDay): SnackSuggestion | null {
+function daySnack(
+  profile: Profile,
+  day: WeekPlanDay,
+  savedFoods: SavedFood[],
+): SnackSuggestion | null {
   if (!day.complete) return null
   const calorieTarget = day.targets.calories - snackRoom(profile, day)
   return snackToClose(
@@ -137,6 +144,7 @@ function daySnack(profile: Profile, day: WeekPlanDay): SnackSuggestion | null {
       calories: calorieTarget - day.calories,
     },
     calorieTarget,
+    savedFoods,
   )
 }
 
@@ -157,9 +165,10 @@ function WeekSummary({
   waiting: number
   failedMenus: number
 }) {
+  const savedFoods = useFoodLog().saved
   const complete = days.filter((day) => day.complete)
   const rows = weekScore(complete, (day) => snackRoom(profile, day))
-  const snackDays = complete.filter((day) => daySnack(profile, day) !== null)
+  const snackDays = complete.filter((day) => daySnack(profile, day, savedFoods) !== null)
   const redMeat = days.reduce((sum, day) => sum + day.redMeatMeals, 0)
   const treats = days.reduce((sum, day) => sum + day.treats, 0)
   return (

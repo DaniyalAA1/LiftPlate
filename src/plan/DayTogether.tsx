@@ -3,6 +3,7 @@
 
 import type { Profile } from '../profile/profileTypes.ts'
 import { addNutrients, nutrientsOfTotals } from '../tracker/nutrients.ts'
+import { useFoodLog } from '../tracker/foodLogContext.ts'
 import { snackToClose } from '../tracker/snacks.ts'
 import type { DayPartner } from './dayPairing.ts'
 import type { DayBefore } from './PlateNutrients.tsx'
@@ -74,6 +75,7 @@ export function DayTogether({
   /** For a snack to suggest when the plates can't reach the day's protein or calories. */
   profile: Pick<Profile, 'snacking' | 'conditions'>
 }) {
+  const savedFoods = useFoodLog().saved
   if (partners.length === 0) return null
   const plates = [plate, ...partners.map((partner) => partner.plate)]
   const parts = plates.flatMap((each) => each.parts)
@@ -148,6 +150,7 @@ export function DayTogether({
       calories: targets.calories - calories,
     },
     targets.calories,
+    savedFoods,
   )
   const joined = (amounts: Amount[]) =>
     amounts.map((amount, index) => (

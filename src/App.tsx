@@ -25,6 +25,7 @@ import {
   changeMeal,
   unlogMeal,
   markLongLine,
+  chooseTreatFor,
   type LikesData,
 } from './likes/likesStorage.ts'
 import { MenuScreen } from './MenuScreen.tsx'
@@ -44,6 +45,13 @@ import {
   type FoodEntry,
 } from './tracker/foodLog.ts'
 import { FoodLogContext, type FoodLogState } from './tracker/foodLogContext.ts'
+import {
+  loadSavedFoods,
+  saveFood,
+  saveSavedFoods,
+  unsaveFood,
+  type SavedFood,
+} from './tracker/savedFoods.ts'
 import { fillMealNutrients } from './tracker/nutrients.ts'
 import { TodayScreen } from './tracker/TodayScreen.tsx'
 import { WorkoutLogContext, type WorkoutLogState } from './tracker/workoutLogContext.ts'
@@ -98,6 +106,7 @@ function App() {
   const [trainingSessions, setTrainingSessions] = useState<WorkoutSession[]>(() => loadSessions())
   const [myWorkouts, setMyWorkouts] = useState<MyWorkouts>(() => loadMyWorkouts())
   const [weightLog, setWeightLog] = useState<WeightEntry[]>(() => loadWeightLog())
+  const [savedFoods, setSavedFoods] = useState<SavedFood[]>(() => loadSavedFoods())
   // Units for weigh-ins before there is a profile to keep them in.
   const [unitsWithoutProfile, setUnitsWithoutProfile] = useState<Units>('imperial')
   // Changing this rebuilds the profile form, so a weight or setting changed elsewhere shows in it.
@@ -139,6 +148,7 @@ function App() {
       trainingSessions,
       myWorkouts,
       weightLog,
+      savedFoods,
     }),
     [
       profile,
@@ -150,6 +160,7 @@ function App() {
       trainingSessions,
       myWorkouts,
       weightLog,
+      savedFoods,
     ],
   )
   const account = useAccount(accountData, (replacement) => {
@@ -162,6 +173,7 @@ function App() {
     setTrainingSessions(replacement.trainingSessions)
     setMyWorkouts(replacement.myWorkouts)
     setWeightLog(replacement.weightLog)
+    setSavedFoods(replacement.savedFoods)
     setAccountDataVersion((previous) => previous + 1)
   })
 
@@ -189,6 +201,8 @@ function App() {
           change((current) => rateDish(current, dishName, rating, date)),
         blockDish: (dishName) => change((current) => blockDish(current, dishName)),
         unblockDish: (dishName) => change((current) => unblockDish(current, dishName)),
+        chooseTreat: (date, mealName, want) =>
+          change((current) => chooseTreatFor(current, date, mealName, want)),
         rateNow: (mealId) => {
           setRateNowIds((current) => new Set([...current, mealId]))
           window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -218,8 +232,19 @@ function App() {
       change: (id, food) => change(changeFood(foodEntries, id, food)),
       remove: (id) => change(removeFood(foodEntries, id)),
       removeAll: (ids) => change(foodEntries.filter((entry) => !ids.includes(entry.id))),
+      saved: savedFoods,
+      save: (food) => {
+        const updated = saveFood(savedFoods, food, new Date())
+        setSavedFoods(updated)
+        return saveSavedFoods(updated)
+      },
+      unsave: (id) => {
+        const updated = unsaveFood(savedFoods, id)
+        setSavedFoods(updated)
+        saveSavedFoods(updated)
+      },
     }
-  }, [foodEntries])
+  }, [foodEntries, savedFoods])
 
   const workoutLog = useMemo<WorkoutLogState>(() => {
     function change(updated: WorkoutEntry[]) {

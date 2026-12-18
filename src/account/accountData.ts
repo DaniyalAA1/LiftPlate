@@ -33,6 +33,14 @@ import {
   type WorkoutEntry,
 } from '../tracker/workouts.ts'
 import {
+  loadSavedFoods,
+  mergeSavedFoods,
+  readSavedFoods,
+  saveSavedFoods,
+  SAVED_FOODS_STORAGE_KEY,
+  type SavedFood,
+} from '../tracker/savedFoods.ts'
+import {
   loadMyWorkouts,
   mergeMyWorkouts,
   MY_WORKOUTS_STORAGE_KEY,
@@ -69,6 +77,7 @@ export type AccountData = {
   trainingSessions: WorkoutSession[]
   myWorkouts: MyWorkouts
   weightLog: WeightEntry[]
+  savedFoods: SavedFood[]
 }
 
 export const NO_ACCOUNT_DATA: AccountData = {
@@ -81,6 +90,7 @@ export const NO_ACCOUNT_DATA: AccountData = {
   trainingSessions: [],
   myWorkouts: NO_MY_WORKOUTS,
   weightLog: [],
+  savedFoods: [],
 }
 
 export function hasAnyData(data: AccountData): boolean {
@@ -95,7 +105,8 @@ export function hasAnyData(data: AccountData): boolean {
     data.trainingPlan !== null ||
     data.trainingSessions.length > 0 ||
     data.myWorkouts.workouts.length > 0 ||
-    data.weightLog.length > 0
+    data.weightLog.length > 0 ||
+    data.savedFoods.length > 0
   )
 }
 
@@ -112,6 +123,7 @@ export function readAccountData(stored: unknown): AccountData {
     trainingSessions: readSessions(data.trainingSessions),
     myWorkouts: readMyWorkouts(data.myWorkouts),
     weightLog: readWeightLog(data.weightLog),
+    savedFoods: readSavedFoods(data.savedFoods),
   }
 }
 
@@ -121,7 +133,7 @@ function newItems<Item>(current: Item[], added: Item[], sameItem: (a: Item, b: I
 
 /**
  * This device's data moved into an account: its profile, usual hall, and training plan are
- * used, and its meals, ratings, never-suggest dishes, food, workouts (logged and saved), and weigh-ins are added to the account's, so no
+ * used, and its meals, ratings, never-suggest dishes, food, saved snacks, workouts (logged and saved), and weigh-ins are added to the account's, so no
  * history is lost.
  */
 export function mergeDeviceIntoAccount(device: AccountData, account: AccountData): AccountData {
@@ -148,6 +160,7 @@ export function mergeDeviceIntoAccount(device: AccountData, account: AccountData
     ]),
     myWorkouts: mergeMyWorkouts(device.myWorkouts, account.myWorkouts),
     weightLog: mergeWeightLogs(device.weightLog, account.weightLog),
+    savedFoods: mergeSavedFoods(device.savedFoods, account.savedFoods),
   }
 }
 
@@ -172,6 +185,7 @@ export function loadDeviceData(): AccountData {
     trainingSessions: loadSessions(),
     myWorkouts: loadMyWorkouts(),
     weightLog: loadWeightLog(),
+    savedFoods: loadSavedFoods(),
   }
 }
 
@@ -187,6 +201,7 @@ export function clearDeviceData() {
       SESSIONS_STORAGE_KEY,
       MY_WORKOUTS_STORAGE_KEY,
       WEIGHT_LOG_STORAGE_KEY,
+      SAVED_FOODS_STORAGE_KEY,
     ]) {
       localStorage.removeItem(key)
     }
@@ -206,4 +221,5 @@ export function saveDeviceData(data: AccountData) {
   saveSessions(data.trainingSessions)
   saveMyWorkouts(data.myWorkouts)
   saveWeightLog(data.weightLog)
+  saveSavedFoods(data.savedFoods)
 }

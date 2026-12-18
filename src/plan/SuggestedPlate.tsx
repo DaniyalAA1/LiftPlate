@@ -169,22 +169,62 @@ function TreatNote({
   settings,
   treatsSoFar,
   found,
+  chosen,
 }: {
   settings: TreatSettings
   treatsSoFar: number
   found: boolean
+  chosen: boolean
 }) {
   const calories = treatCalories(settings.size)
   const week =
     settings.mode === 'perWeek' ? ` Treats this week: ${treatsSoFar} of ${settings.perWeek}.` : ''
+  const what = chosen ? 'Treat added' : 'Treat meal'
   const text = found
-    ? `Treat meal: about ${calories} calories of this meal are set aside for dessert.`
-    : `Treat meal, but no dessert near ${calories} calories fits this meal today.`
+    ? `${what}: about ${calories} calories of this meal are set aside for dessert, and the rest of the plate makes room.`
+    : `${what}, but no dessert near ${calories} calories fits this meal today.`
   return (
     <p className="hint">
       {text}
       {week}
     </p>
+  )
+}
+
+/**
+ * Adds a treat to this meal, takes it off, or skips a planned one, so a treat can go with
+ * any meal on any day (Daniyal, 2026-12-17). Hidden when treats are off in the profile.
+ */
+function TreatSwitch({
+  settings,
+  due,
+  chosen,
+  onChoose,
+}: {
+  settings: TreatSettings
+  due: boolean
+  chosen: boolean | null
+  onChoose: (want: boolean | null) => void
+}) {
+  if (settings.mode === 'off') return null
+  // Back to the profile's plan: in "anytime" that is no treat.
+  const label = due
+    ? chosen === true
+      ? 'Take the treat off'
+      : 'Skip the treat this time'
+    : chosen === false
+      ? 'Bring the treat back'
+      : '🍦 Add a sweet treat to this meal'
+  const next = due ? (chosen === true ? null : false) : chosen === false ? null : true
+  return (
+    <button
+      type="button"
+      className="small-button treat-switch"
+      aria-pressed={due}
+      onClick={() => onChoose(next)}
+    >
+      {label}
+    </button>
   )
 }
 
@@ -478,6 +518,7 @@ export function SuggestedPlate({
     redMeatMealsSoFar,
     treatsSoFar,
     treatDue,
+    treatChoice,
     treatOnPlate,
     partners,
     dayBudget,
@@ -523,6 +564,7 @@ export function SuggestedPlate({
     profile.mealsEaten,
     menuDate,
     treatsSoFar,
+    treatChoice,
   )
   const logged = waitingMealFor(likes.data, menuDate, meal.name)
   const chosenIndex = logged ? plates.findIndex((plate) => isLoggedPlate(plate, logged)) : -1
@@ -579,9 +621,22 @@ export function SuggestedPlate({
         </p>
       )}
       {treatDue && (
-        <TreatNote settings={profile.sweetTreats} treatsSoFar={treatsSoFar} found={treatOnPlate} />
+        <TreatNote
+          settings={profile.sweetTreats}
+          treatsSoFar={treatsSoFar}
+          found={treatOnPlate}
+          chosen={treatChoice === true}
+        />
       )}
       {upcomingTreat && <p className="hint">{upcomingTreat}</p>}
+      {logged === null && (
+        <TreatSwitch
+          settings={profile.sweetTreats}
+          due={treatDue}
+          chosen={treatChoice}
+          onChoose={(want) => likes.actions.chooseTreat(menuDate, meal.name, want)}
+        />
+      )}
       {snackLine && <p className="hint">{snackLine}</p>}
       {workoutShare > 0 && (
         <p className="hint workout-note">

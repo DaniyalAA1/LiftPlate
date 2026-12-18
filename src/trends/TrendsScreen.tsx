@@ -7,6 +7,12 @@ import { useFoodLog } from '../tracker/foodLogContext.ts'
 import { addDays } from '../tracker/weekReport.ts'
 import { useWorkoutLog } from '../tracker/workoutLogContext.ts'
 import { calorieHistory } from './calorieHistory.ts'
+import {
+  nutritionStats,
+  weightStats,
+  type NutritionStats,
+  type WeightStats,
+} from './nutritionStats.ts'
 import { CaloriesChart, WeightChart } from './TrendCharts.tsx'
 import {
   checkWeight,
@@ -99,6 +105,17 @@ export function TrendsScreen({
     [profile, calorieFrom, today, likes.data.meals, foodLog.entries, workoutLog.entries],
   )
   const shownCalories = calories.filter((day) => day.date >= from)
+  const stats = useMemo(
+    () =>
+      profile === null
+        ? null
+        : nutritionStats(profile, from, today, {
+            loggedMeals: likes.data.meals,
+            foods: foodLog.entries,
+            workouts: workoutLog.entries,
+          }),
+    [profile, from, today, likes.data.meals, foodLog.entries, workoutLog.entries],
+  )
 
   return (
     <>
@@ -177,6 +194,113 @@ export function TrendsScreen({
           />
         )}
       </section>
+
+      <section className="today-card" aria-labelledby="numbers-heading">
+        <h2 id="numbers-heading">Your numbers</h2>
+        <p className="hint">
+          For the stretch chosen above (
+          {RANGES.find((each) => each.id === range)!.label.toLowerCase()}
+          ), over the finished days you logged food.
+        </p>
+        <TrendNumbers
+          stats={stats}
+          weight={weightStats(shownPoints)}
+          units={units}
+          hasProfile={profile !== null}
+        />
+      </section>
+    </>
+  )
+}
+
+function TrendNumbers({
+  stats,
+  weight,
+  units,
+  hasProfile,
+}: {
+  stats: NutritionStats | null
+  weight: WeightStats | null
+  units: Units
+  hasProfile: boolean
+}) {
+  const amount = (value: number, unit: string) =>
+    `${formatNumber(value)}${unit === 'mg' ? ' mg' : ' g'}`
+  return (
+    <>
+      {weight && (
+        <p className="trend-stat-line">
+          <strong>Weight:</strong>{' '}
+          {weight.changeKg === null
+            ? `${weight.weighIns} weigh-in${weight.weighIns === 1 ? '' : 's'}`
+            : `trend ${weight.changeKg <= 0 ? 'down' : 'up'} ${formatWeight(Math.abs(weight.changeKg), units)}`}
+          , lowest {formatWeight(weight.lowestKg, units)}, highest{' '}
+          {formatWeight(weight.highestKg, units)}
+        </p>
+      )}
+      {!hasProfile ? (
+        <p className="hint">Set up your profile to see your nutrition against your targets.</p>
+      ) : stats === null ? (
+        <p className="hint">
+          No finished day with food logged in this stretch yet. Today counts once it is over.
+        </p>
+      ) : (
+        <>
+          <p className="trend-stat-line">
+            <strong>Logging streak:</strong> {stats.streak} {stats.streak === 1 ? 'day' : 'days'} ·{' '}
+            <strong>Days averaged:</strong> {stats.days}
+          </p>
+          <table className="trend-stats">
+            <thead>
+              <tr>
+                <th scope="col">Daily average</th>
+                <th scope="col">Target</th>
+                <th scope="col">Days on target</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  Calories{' '}
+                  <span className="trend-stat-value">{formatNumber(stats.calories.average)}</span>
+                </th>
+                <td>{formatNumber(stats.calories.target)}</td>
+                <td>
+                  {stats.calories.daysNear} of {stats.days}
+                </td>
+              </tr>
+              {stats.nutrients.map((row) => (
+                <tr key={row.key}>
+                  <th scope="row">
+                    {row.label === 'Sugar' ? 'Added sugar' : row.label}{' '}
+                    <span className="trend-stat-value">{amount(row.average, row.unit)}</span>
+                  </th>
+                  <td>
+                    {row.kind === 'limit' ? 'under ' : row.kind === 'goal' ? 'at least ' : 'about '}
+                    {amount(row.target, row.unit)}
+                  </td>
+                  <td>
+                    {row.daysOnTarget} of {stats.days}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {stats.weekdayCalories !== null && stats.weekendCalories !== null && (
+            <p className="hint">
+              Weekdays average {formatNumber(stats.weekdayCalories)} calories; weekends{' '}
+              {formatNumber(stats.weekendCalories)}.
+              {Math.abs(stats.weekendCalories - stats.weekdayCalories) > 300
+                ? ' Weekends differ by more than 300, which can hide in a weekly average.'
+                : ''}
+            </p>
+          )}
+          <p className="field-hint">
+            A goal counts at 90% of it; a limit when under it; carbs and fat within 15%; calories
+            within 10%. Meals logged without their numbers count as 0, so averages can read low.
+          </p>
+        </>
+      )}
     </>
   )
 }

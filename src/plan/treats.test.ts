@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { learnLikes } from '../likes/learning.ts'
+import { chooseTreatFor, NO_LIKES, readLikes, treatChoiceFor } from '../likes/likesStorage.ts'
+import type { MealName } from '../profile/profileTypes.ts'
 import type { Meal, MenuItem, Station } from '../menuTypes.ts'
 import { NO_RESTRICTIONS } from '../profile/restrictions.ts'
 import type { MealBudget } from './plateBuilder.ts'
@@ -55,13 +57,22 @@ const dinner: Meal = {
     },
   ],
 }
+/** A half cup of soft serve: less sodium and saturated fat than a slice of cake. */
+function softServe(id: number, name: string, calories: number, traits: string[]) {
+  const item = sweet(id, name, 'Other', calories, traits)
+  return {
+    ...item,
+    nutrition: { ...item.nutrition!, sodiumMilligrams: 50, saturatedFatGrams: 2.5 },
+  }
+}
+
 const bars: Station[] = [
   {
     name: 'Ice Cream',
     items: [
-      sweet(10, 'Ice Cream Chocolate Soft Serve', 'Other', 120, ['Milk', 'Vegetarian']),
-      sweet(12, 'Ice Cream Vanilla Soft Serve', 'Other', 110, ['Milk', 'Corn', 'Vegetarian']),
-      sweet(13, 'Mix Soft Serve Dole Strawberry', 'Other', 90, ['Vegan', 'Vegetarian']),
+      softServe(10, 'Ice Cream Chocolate Soft Serve', 120, ['Milk', 'Vegetarian']),
+      softServe(12, 'Ice Cream Vanilla Soft Serve', 110, ['Milk', 'Corn', 'Vegetarian']),
+      softServe(13, 'Mix Soft Serve Dole Strawberry', 90, ['Vegan', 'Vegetarian']),
       sweet(11, "Hershey's Chocolate Syrup", 'Other', 130),
     ],
   },
@@ -103,7 +114,8 @@ describe('treatIsDue', () => {
 
 describe('chooseTreat', () => {
   it('picks a treat near the chosen size, using soft serve servings to get there', () => {
-    // Medium is about 250: two half-cups of soft serve (240) beat carrot cake (220).
+    // Medium is about 250: two half-cups of soft serve (240) beat carrot cake (220), which is
+    // farther from the size and has more saturated fat.
     const treat = chooseTreat(dinner, bars, 'medium', NO_RESTRICTIONS, noLikes)!
     expect(treat.item.name).toBe('Ice Cream Chocolate Soft Serve')
     expect(treat.servings).toBe(2)
@@ -156,9 +168,9 @@ describe('budgetAfterTreat', () => {
       calories: 1150 - 240,
       carbGrams: 133 - 50,
       fatGrams: 32 - 16,
-      sodiumGoalMilligrams: 1150 - 200,
+      sodiumGoalMilligrams: 1150 - 100,
       sugarLimitGrams: 0,
-      saturatedFatLimitGrams: 13 - 8,
+      saturatedFatLimitGrams: 13 - 5,
       more: {},
     })
   })
@@ -221,5 +233,39 @@ describe('softServeChoices', () => {
     const noDairy = { ...NO_RESTRICTIONS, avoid: ['Milk' as const] }
     const treat = chooseTreat(dinner, bars, 'small', noDairy, noLikes)
     expect(treat?.item.name ?? '').not.toMatch(/Dole/)
+  })
+})
+
+describe('treat choices for a meal', () => {
+  const anytime = { mode: 'anytime' as const, days: [], perWeek: 2, size: 'medium' as const }
+  const mondays = { ...anytime, mode: 'days' as const, days: ['Mon' as const] }
+  const meals: MealName[] = ['Lunch', 'Dinner']
+
+  it('"anytime" plans none, but any meal the student picks gets one', () => {
+    expect(treatIsDue(anytime, 'Dinner', meals, '2026-10-19', 0)).toBe(false)
+    expect(treatIsDue(anytime, 'Lunch', meals, '2026-10-19', 0, true)).toBe(true)
+  })
+
+  it('a scheduled treat can be skipped, and one added on another day', () => {
+    expect(treatIsDue(mondays, 'Dinner', meals, '2026-10-19', 0, false)).toBe(false)
+    expect(treatIsDue(mondays, 'Lunch', meals, '2026-10-20', 0, true)).toBe(true)
+  })
+
+  it('"off" stays off even with an old choice saved', () => {
+    expect(treatIsDue({ ...anytime, mode: 'off' }, 'Dinner', meals, '2026-10-19', 0, true)).toBe(
+      false,
+    )
+  })
+
+  it('remembers one choice a meal, lets old ones go, and reads only sensible ones', () => {
+    let likes = chooseTreatFor(NO_LIKES, '2026-08-01', 'Dinner', true)
+    likes = chooseTreatFor(likes, '2026-10-19', 'Dinner', true)
+    likes = chooseTreatFor(likes, '2026-10-19', 'Dinner', false)
+    expect(likes.treatChoices).toEqual([{ date: '2026-10-19', mealName: 'Dinner', want: false }])
+    expect(treatChoiceFor(likes, '2026-10-19', 'Dinner')).toBe(false)
+    expect(treatChoiceFor(likes, '2026-10-19', 'Lunch')).toBeNull()
+    expect(chooseTreatFor(likes, '2026-10-19', 'Dinner', null).treatChoices).toEqual([])
+    const read = readLikes({ ...likes, treatChoices: [{ date: 'soon', mealName: 'x', want: 1 }] })
+    expect(read.treatChoices).toEqual([])
   })
 })

@@ -4239,3 +4239,153 @@ h2 .workout-name-button {
   display: block;
   margin-bottom: 12px;
 }
+
+/* My snacks: saved foods, one tap to log. */
+.my-snacks-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.my-snacks-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-snack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 44px;
+  text-align: left;
+}
+
+.my-snack-name {
+  font-weight: 700;
+}
+
+.my-snack-detail {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.logged-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.saved-mark {
+  font-weight: 700;
+}
+
+.treat-switch {
+  margin: 4px 0 10px;
+}
+
+/* Home & out: meals to make at home, restaurant picks, and tips. */
+.home-left {
+  margin: 0 0 10px;
+}
+
+.home-meals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+
+.home-meals button {
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+.home-ideas {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-idea {
+  padding: 12px;
+  border: 2px solid var(--ink, currentColor);
+  border-radius: 14px;
+  background: var(--card, transparent);
+}
+
+.home-idea h3 {
+  margin: 0 0 6px;
+}
+
+.home-parts {
+  margin: 0 0 6px;
+  padding-left: 20px;
+}
+
+.home-idea,
+.home-tips,
+.home-parts {
+  overflow-wrap: anywhere;
+}
+
+.home-numbers {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.home-restaurant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.home-restaurant .field {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.home-restaurant input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.home-tips {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+
+/* Trends: Your numbers. */
+.trend-stat-line {
+  margin: 0 0 8px;
+}
+
+.trend-stats {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.trend-stats th,
+.trend-stats td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.trend-stats thead th {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.trend-stat-value {
+  display: block;
+  font-size: 1.05rem;
+}

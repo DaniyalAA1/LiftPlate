@@ -7,6 +7,7 @@
 import type { HealthCondition, Profile } from '../profile/profileTypes.ts'
 import { typicalFood } from '../foods/typicalFoods.ts'
 import type { NewFood } from './foodLog.ts'
+import { PROTEIN_SNACK_GRAMS, type SavedFood } from './savedFoods.ts'
 
 export type SnackFrequency = 'rarely' | 'once' | 'few'
 export type SnackFeeling = 'works' | 'structure' | 'moreFood'
@@ -181,7 +182,10 @@ const MOST_OF_ONE_SNACK = 2
 const PROTEIN_SNACKS: SnackKind[] = ['greekYogurt', 'proteinBar']
 
 export type SnackSuggestion = {
-  kind: SnackKind
+  /** A usual snack kind, or "saved" for one of My snacks. */
+  kind: SnackKind | 'saved'
+  /** The snack's name as the suggestion says it. */
+  name: string
   count: number
   proteinGrams: number
   calories: number
@@ -191,16 +195,51 @@ export type SnackSuggestion = {
 
 const article = (label: string) => (/^[aeiou]/i.test(label) ? 'an' : 'a')
 
+type SnackOption = {
+  kind: SnackKind | 'saved'
+  /** "a protein bar", "2 protein bars", for one and for two. */
+  one: string
+  several: (count: number) => string
+  calories: number
+  proteinGrams: number
+}
+
+function kindOption(kind: (typeof SNACK_KINDS)[number]): SnackOption {
+  // "protein bar", but "Greek yogurt" keeps its capital.
+  const label = kind.label.startsWith('Greek') ? kind.label : kind.label.toLowerCase()
+  // "2 protein bars", "2 Greek yogurts"; others, such as nuts, by the serving.
+  const countable = kind.value === 'proteinBar' || kind.value === 'greekYogurt'
+  return {
+    kind: kind.value,
+    one: `${article(label)} ${label}`,
+    several: (count) => (countable ? `${count} ${label}s` : `${count} servings of ${label}`),
+    calories: kind.calories,
+    proteinGrams: kind.proteinGrams ?? 0,
+  }
+}
+
+function savedOption(food: SavedFood): SnackOption {
+  return {
+    kind: 'saved',
+    one: `your ${food.name}`,
+    several: (count) => `${count} of your ${food.name}`,
+    calories: food.calories,
+    proteinGrams: food.proteinGrams ?? 0,
+  }
+}
+
 /**
- * A snack for a day the meals can't complete, chosen from the student's usual snacks: the
- * fewest calories that close the protein gap, or for a day short only of calories, the
- * smallest that closes that. Null when the meals reach both, or for a student with past or
- * current disordered eating, who is never pushed to eat more.
+ * A snack for a day the meals can't complete. The student's own saved snacks (My snacks)
+ * come first, since their numbers are real and they keep them around; then their usual
+ * kinds. The fewest calories that close the protein gap, or for a day short only of
+ * calories, the smallest that closes that. Null when the meals reach both, or for a student
+ * with past or current disordered eating, who is never pushed to eat more.
  */
 export function snackToClose(
   profile: Pick<Profile, 'snacking' | 'conditions'>,
   short: { proteinGrams: number; calories: number },
   calorieTarget: number,
+  savedSnacks: SavedFood[] = [],
 ): SnackSuggestion | null {
   if (profile.conditions.includes('disorderedEating')) return null
   const proteinGap = Math.round(short.proteinGrams)
@@ -209,52 +248,59 @@ export function snackToClose(
   if (!needsProtein && calorieGap < calorieTarget * SNACK_CALORIE_GAP_SHARE) return null
 
   const usual = profile.snacking.usual.map(snackKind)
-  const withProtein = usual.filter((kind) => (kind.proteinGrams ?? 0) >= 10)
-  const options = needsProtein
-    ? withProtein.length > 0
-      ? withProtein
-      : PROTEIN_SNACKS.map(snackKind)
-    : usual.filter((kind) => kind.value !== 'other').length > 0
-      ? usual.filter((kind) => kind.value !== 'other')
-      : [snackKind('fruit'), ...PROTEIN_SNACKS.map(snackKind)]
-  const gapOf = (kind: (typeof SNACK_KINDS)[number]) =>
-    needsProtein ? proteinGap / (kind.proteinGrams ?? 1) : calorieGap / kind.calories
-  const choices = options.flatMap((kind) => {
-    const count = Math.min(MOST_OF_ONE_SNACK, Math.max(1, Math.ceil(gapOf(kind))))
-    const proteinGrams = (kind.proteinGrams ?? 0) * count
-    const calories = kind.calories * count
-    const closes = needsProtein ? proteinGrams >= proteinGap : calories >= calorieGap
-    return [{ kind, count, proteinGrams, calories, closes }]
-  })
-  // The fewest calories among those that close the gap; when none does, the most protein.
-  const closing = choices.filter((choice) => choice.closes)
-  const best =
-    closing.length > 0
-      ? closing.reduce((first, second) => (second.calories < first.calories ? second : first))
-      : choices.reduce((first, second) =>
-          second.proteinGrams > first.proteinGrams ? second : first,
-        )
+  const withProtein = usual.filter((kind) => (kind.proteinGrams ?? 0) >= PROTEIN_SNACK_GRAMS)
+  const kindOptions = (
+    needsProtein
+      ? withProtein.length > 0
+        ? withProtein
+        : PROTEIN_SNACKS.map(snackKind)
+      : usual.filter((kind) => kind.value !== 'other').length > 0
+        ? usual.filter((kind) => kind.value !== 'other')
+        : [snackKind('fruit'), ...PROTEIN_SNACKS.map(snackKind)]
+  ).map(kindOption)
+  const savedOptions = savedSnacks
+    .filter((food) => food.calories > 0)
+    .filter((food) => !needsProtein || (food.proteinGrams ?? 0) >= PROTEIN_SNACK_GRAMS)
+    .map(savedOption)
 
-  // "protein bar", but "Greek yogurt" keeps its capital.
-  const label = best.kind.label.startsWith('Greek')
-    ? best.kind.label
-    : best.kind.label.toLowerCase()
-  // "2 protein bars", "2 Greek yogurts"; others, such as nuts, by the serving.
-  const what =
-    best.count === 1
-      ? `${article(label)} ${label}`
-      : best.kind.value === 'proteinBar' || best.kind.value === 'greekYogurt'
-        ? `${best.count} ${label}s`
-        : `${best.count} servings of ${label}`
+  const sized = (options: SnackOption[]) =>
+    options.map((option) => {
+      const gap = needsProtein
+        ? proteinGap / Math.max(option.proteinGrams, 1)
+        : calorieGap / option.calories
+      const count = Math.min(MOST_OF_ONE_SNACK, Math.max(1, Math.ceil(gap)))
+      const proteinGrams = Math.round(option.proteinGrams * count)
+      const calories = Math.round(option.calories * count)
+      const closes = needsProtein ? proteinGrams >= proteinGap : calories >= calorieGap
+      return { option, count, proteinGrams, calories, closes }
+    })
+  const fewestCalories = (choices: ReturnType<typeof sized>) =>
+    choices.reduce((first, second) => (second.calories < first.calories ? second : first))
+  const savedClosing = sized(savedOptions).filter((choice) => choice.closes)
+  const kindChoices = sized(kindOptions)
+  const kindClosing = kindChoices.filter((choice) => choice.closes)
+  const all = [...sized(savedOptions), ...kindChoices]
+  // A saved snack that closes the gap, then a usual kind that does; when none does, the most
+  // protein of all.
+  const best =
+    savedClosing.length > 0
+      ? fewestCalories(savedClosing)
+      : kindClosing.length > 0
+        ? fewestCalories(kindClosing)
+        : all.reduce((first, second) => (second.proteinGrams > first.proteinGrams ? second : first))
+
+  const what = best.count === 1 ? best.option.one : best.option.several(best.count)
   const numbers = `${best.proteinGrams} g protein, ${best.calories} cal`
   const gapText = needsProtein
     ? `Meals alone leave protein ${proteinGap} g short.`
     : `Meals alone leave you ${calorieGap.toLocaleString('en-US')} calories short.`
+  const capitalized = `${what[0].toUpperCase()}${what.slice(1)}`
   const fix = best.closes
-    ? `${what[0].toUpperCase()}${what.slice(1)} (${numbers}) closes it.`
-    : `${what[0].toUpperCase()}${what.slice(1)} (${numbers}) gets ${needsProtein ? `${best.proteinGrams} g` : `${best.calories} cal`} of it.`
+    ? `${capitalized} (${numbers}) closes it.`
+    : `${capitalized} (${numbers}) gets ${needsProtein ? `${best.proteinGrams} g` : `${best.calories} cal`} of it.`
   return {
-    kind: best.kind.value,
+    kind: best.option.kind,
+    name: what,
     count: best.count,
     proteinGrams: best.proteinGrams,
     calories: best.calories,

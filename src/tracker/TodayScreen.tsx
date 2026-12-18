@@ -26,6 +26,7 @@ import { adjustStyleLabel } from './mealAdjustment.ts'
 import { WeekView } from './WeekView.tsx'
 import { ScanBarcode } from './ScanBarcode.tsx'
 import { WorkoutsCard } from './WorkoutsCard.tsx'
+import { MySnacks, SaveToMySnacks } from './MySnacks.tsx'
 import { useWorkoutLog } from './workoutLogContext.ts'
 import { targetsForDay, workoutBonus } from './workouts.ts'
 import {
@@ -212,11 +213,19 @@ export function TodayScreen({ profile, onOpenMenu }: TodayScreenProps) {
                 ? 'It was already planned for, so your meals stay the same.'
                 : 'Your next plate takes it into account.'}
             </p>
-            <button type="button" className="small-button" onClick={undo}>
-              Undo
-            </button>
+            <div className="logged-actions">
+              <button type="button" className="small-button" onClick={undo}>
+                Undo
+              </button>
+              {justAdded.length === 1 &&
+                !justAdded[0].usualSnack &&
+                !QUICK_SIZES.some((size) => size.name === justAdded[0].name) && (
+                  <SaveToMySnacks food={justAdded[0]} />
+                )}
+            </div>
           </div>
         )}
+        <MySnacks today={today} onAdd={add} />
         <FoodFinder date={today} onAdd={add} />
         <p className="hint">
           No time? Tap the closest size, and typical nutrition for it is logged.

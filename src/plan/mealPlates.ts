@@ -3,7 +3,12 @@
 // the two always suggest the same plate.
 
 import type { LikeModel } from '../likes/learning.ts'
-import { type LikesData, redMeatMealsInWeek, treatMealsInWeek } from '../likes/likesStorage.ts'
+import {
+  type LikesData,
+  redMeatMealsInWeek,
+  treatChoiceFor,
+  treatMealsInWeek,
+} from '../likes/likesStorage.ts'
 import type { Meal, Station } from '../menuTypes.ts'
 import type { EnjoymentBalance, Profile } from '../profile/profileTypes.ts'
 import {
@@ -41,6 +46,11 @@ export type MealPlatesInput = {
   count?: number
   /** Expected lines and time left; left out (as on the Whole day) to ignore lines. */
   lines?: LineChoices
+  /**
+   * Builds the plate on the meal's whole budget and adds the treat on top, for a day planned
+   * together, where another meal can make the room instead.
+   */
+  treatOnTop?: boolean
 }
 
 export type MealPlates = {
@@ -48,6 +58,8 @@ export type MealPlates = {
   redMeatMealsSoFar: number
   treatsSoFar: number
   treatDue: boolean
+  /** The student's own choice for this meal: a treat added (true), skipped (false), or none. */
+  treatChoice: boolean | null
   /** True when the plates include the treat; false when nothing fit around it. */
   treatOnPlate: boolean
 }
@@ -82,12 +94,14 @@ export function platesForMeal(input: MealPlatesInput): MealPlates {
     date: menuDate,
     mealName: meal.name,
   })
+  const treatChoice = treatChoiceFor(likesData, menuDate, meal.name)
   const treatDue = treatIsDue(
     profile.sweetTreats,
     meal.name,
     profile.mealsEaten,
     menuDate,
     treatsSoFar,
+    treatChoice,
   )
   const targets = calculateTargets(profile)
   const treat = treatDue
@@ -106,9 +120,12 @@ export function platesForMeal(input: MealPlatesInput): MealPlates {
     : null
   // The treat is set aside first; if nothing else fits around it, the plate goes without.
   const platesAroundTreat = treat
-    ? suggestPlates(meal, budgetAfterTreat(budget, treat), choices, input.count).map((plate) =>
-        withTreat(plate, treat),
-      )
+    ? suggestPlates(
+        meal,
+        input.treatOnTop ? budget : budgetAfterTreat(budget, treat),
+        choices,
+        input.count,
+      ).map((plate) => withTreat(plate, treat))
     : []
   const treatOnPlate = platesAroundTreat.length > 0
   return {
@@ -116,6 +133,7 @@ export function platesForMeal(input: MealPlatesInput): MealPlates {
     redMeatMealsSoFar,
     treatsSoFar,
     treatDue,
+    treatChoice,
     treatOnPlate,
   }
 }

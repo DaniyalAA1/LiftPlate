@@ -1,6 +1,8 @@
 import { useDeferredValue, useMemo, useState, type FormEvent } from 'react'
 import { MAX_DESCRIPTION_LENGTH } from '../tracker/foodEstimate.ts'
 import type { NewFood } from '../tracker/foodLog.ts'
+import { useFoodLog } from '../tracker/foodLogContext.ts'
+import { matchSavedFoods, savedFoodDetail, savedFoodEntry } from '../tracker/savedFoods.ts'
 import { askEstimate, estimatedFood, PROBLEM_TEXT, type EstimateProblem } from './askEstimate.ts'
 import { searchBrands } from './brandFoods.ts'
 import { chipotleFood, chipotleMeal, mentionsChipotle, type ChipotleMeal } from './chipotle.ts'
@@ -44,8 +46,10 @@ export function FoodFinder({
   const [chosen, setChosen] = useState<FoundFood | null>(null)
   const [meal, setMeal] = useState<ChipotleMeal | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const savedFoods = useFoodLog().saved
 
   const typed = useDeferredValue(description.trim())
+  const savedMatches = matchSavedFoods(savedFoods, typed)
   const matches = useMemo(
     () =>
       database === null || typed.length < SHORTEST_SEARCH
@@ -121,6 +125,7 @@ export function FoodFinder({
     online.brands.length === 0 &&
     online.estimate === null &&
     matches.length === 0 &&
+    savedMatches.length === 0 &&
     builtFood === null
 
   return (
@@ -155,6 +160,22 @@ export function FoodFinder({
           <p className="hint">
             The food list couldn’t load. Check your signal, or tap “Look it up” to try again.
           </p>
+        )}
+        {savedMatches.length > 0 && (
+          <ul className="own-plate-results" aria-label="From My snacks">
+            {savedMatches.map((food) => (
+              <li key={food.id}>
+                <button
+                  type="button"
+                  className="own-plate-add"
+                  onClick={() => finish(savedFoodEntry(food, date))}
+                >
+                  <span className="own-plate-name">★ {food.name}</span>
+                  <span className="own-plate-detail">{savedFoodDetail(food)} · My snacks</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
         {(matches.length > 0 || builtFood) && (
           <ul className="own-plate-results" aria-label="Matching foods">

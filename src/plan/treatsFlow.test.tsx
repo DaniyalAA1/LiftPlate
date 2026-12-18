@@ -142,3 +142,58 @@ describe('treat days', () => {
     expect(within(plate).queryByText('Treat')).toBeNull()
   })
 })
+
+// Daniyal, 2026-12-17: "one can add a sweet treat whenever at whatever meal and the
+// recommendations and daily plan can adjust accordingly".
+describe('a treat whenever I want', () => {
+  const anytime: Profile = { ...profile, sweetTreats: { ...NO_TREATS, mode: 'anytime' } }
+  const treatRows = (plates: HTMLElement) =>
+    within(within(plates).getAllByRole('article')[0]).queryAllByText('Treat')
+  const plateCalories = (plates: HTMLElement) => {
+    const row = within(within(plates).getAllByRole('article')[0]).getByText('Calories')
+    const text = row.closest('li')!
+    return {
+      calories: Number(text.querySelector('strong')!.textContent!.replace(',', '')),
+      share: Number(/of ([\d,]+)/.exec(text.textContent!)![1].replace(',', '')),
+    }
+  }
+
+  it('plans no treat until one is added, then shrinks the rest of the plate around it', async () => {
+    saveProfile(anytime)
+    render(<App />)
+    const plates = await screen.findByRole('region', { name: 'Suggested plates' })
+    expect(treatRows(plates)).toHaveLength(0)
+
+    fireEvent.click(within(plates).getByRole('button', { name: /Add a sweet treat/ }))
+    expect(within(plates).getByText(/Treat added: about 250 calories/)).toBeTruthy()
+    expect(treatRows(plates)).toHaveLength(1)
+    // The treat comes out of the same meal's calories, not on top of them.
+    const { calories, share } = plateCalories(plates)
+    expect(calories).toBeLessThanOrEqual(share * 1.05)
+    expect(JSON.parse(localStorage.getItem('likes-v1')!).treatChoices).toEqual([
+      { date: '2026-10-19', mealName: 'Dinner', want: true },
+    ])
+
+    fireEvent.click(within(plates).getByRole('button', { name: 'Take the treat off' }))
+    expect(treatRows(plates)).toHaveLength(0)
+  })
+
+  it('skips a scheduled treat this once, and brings it back', async () => {
+    saveProfile(profile)
+    render(<App />)
+    const plates = await screen.findByRole('region', { name: 'Suggested plates' })
+    expect(treatRows(plates)).toHaveLength(1)
+    fireEvent.click(within(plates).getByRole('button', { name: 'Skip the treat this time' }))
+    expect(treatRows(plates)).toHaveLength(0)
+    expect(within(plates).getByText('Treat skipped this time.')).toBeTruthy()
+    fireEvent.click(within(plates).getByRole('button', { name: 'Bring the treat back' }))
+    expect(treatRows(plates)).toHaveLength(1)
+  })
+
+  it('shows no switch when treats are off', async () => {
+    saveProfile({ ...profile, sweetTreats: NO_TREATS })
+    render(<App />)
+    const plates = await screen.findByRole('region', { name: 'Suggested plates' })
+    expect(within(plates).queryByRole('button', { name: /sweet treat/ })).toBeNull()
+  })
+})

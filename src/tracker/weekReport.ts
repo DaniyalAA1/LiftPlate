@@ -64,7 +64,7 @@ export type WeekReport = {
   goalDeficit: number
 }
 
-type WeekLogs = {
+export type WeekLogs = {
   loggedMeals: LoggedMeal[]
   foods: FoodEntry[]
   workouts: WorkoutEntry[]

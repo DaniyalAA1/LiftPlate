@@ -3,6 +3,7 @@
 
 import { createContext, useContext } from 'react'
 import type { FoodEntry, NewFood } from './foodLog.ts'
+import type { SavedFood } from './savedFoods.ts'
 
 export type FoodLogState = {
   entries: FoodEntry[]
@@ -14,6 +15,11 @@ export type FoodLogState = {
   change: (id: string, food: NewFood) => void
   remove: (id: string) => void
   removeAll: (ids: string[]) => void
+  /** My snacks: foods saved to log again in one tap. */
+  saved: SavedFood[]
+  /** Saves a food to My snacks; false if the browser refused storage. */
+  save: (food: NewFood | FoodEntry) => boolean
+  unsave: (id: string) => void
 }
 
 export const FoodLogContext = createContext<FoodLogState | null>(null)

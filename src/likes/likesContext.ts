@@ -21,6 +21,8 @@ export type LikesActions = {
   unblockDish: (dishName: string) => void
   /** Asks about this logged meal now, for a student who has finished eating. */
   rateNow: (mealId: string) => void
+  /** Adds a treat to a meal (true), skips one (false), or follows the profile (null). */
+  chooseTreat: (date: string, mealName: string, want: boolean | null) => void
 }
 
 export type LikesState = {

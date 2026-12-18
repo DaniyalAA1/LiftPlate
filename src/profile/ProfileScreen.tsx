@@ -719,7 +719,7 @@ export function ProfileScreen({
           </Field>
           <Field
             label="Sweet treats"
-            hint="Plan a dessert, like soft serve or a cookie, inside your calories. It goes with the last meal you eat that day."
+            hint="Plan a dessert, like soft serve or a cookie, inside your calories. “Whenever I want” adds one only to the meals you choose, with “Add a sweet treat” on the Menu; the schedules put it with the last meal you eat that day, and any one can be skipped."
             error={errors.sweetTreats}
           >
             <select

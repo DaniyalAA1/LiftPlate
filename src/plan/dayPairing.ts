@@ -253,8 +253,9 @@ export function pairDay(input: DayPairingInput): PairedMeal[] {
       toGo: slot.toGo,
       count: PAIRING_CANDIDATES,
     })
-    const platesFor = (budget: MealBudget) =>
+    const platesFor = (budget: MealBudget, treatOnTop = false) =>
       platesForMeal({
+        treatOnTop,
         meal: slot.meal,
         selfServeBars: slot.selfServeBars ?? input.selfServeBars,
         menuDate: input.menuDate,
@@ -274,6 +275,10 @@ export function pairDay(input: DayPairingInput): PairedMeal[] {
       ...mealPlates.plates,
       ...platesFor(proteinHeavier(forDay.adjusted.budget)),
       ...platesFor(lighterInSodium(forDay.adjusted.budget)),
+      // A treat's meal may also keep its usual plate with the treat on top, so another meal
+      // makes the room: built inside the treat's meal alone, dinner on ISR 2026-12-15 traded
+      // chicken for pizza and the day lost 22 g of protein.
+      ...(mealPlates.treatOnPlate ? platesFor(forDay.adjusted.budget, true) : []),
     ].filter((plate) => {
       const key = plateKey(plate)
       if (seen.has(key)) return false

@@ -336,3 +336,30 @@ export function fillFromSimilar(
     similarTo: similar.name,
   }
 }
+
+/**
+ * Every item of the chain restaurants whose name the student typed ("panera", "subway"),
+ * for picking the best order there. Each word typed must start a word of the restaurant's
+ * name. Empty when none matches, or nothing is typed.
+ */
+export function restaurantMenu(
+  database: FoodDatabase,
+  typed: string,
+): { restaurant: string; foods: FoundFood[] }[] {
+  const query = searchWords(typed)
+  if (query.length === 0) return []
+  const byRestaurant = new Map<string, FoundFood[]>()
+  for (const entry of database.entries) {
+    if (entry.restaurantWords === 0) continue
+    const names = entry.words.slice(0, entry.restaurantWords)
+    if (!query.every((word) => names.some((name) => name.startsWith(word)))) continue
+    const food = entry.food()
+    const restaurant = food.sourceNote.replace(/’s published numbers.*$/, '')
+    const foods = byRestaurant.get(restaurant) ?? []
+    foods.push(food)
+    byRestaurant.set(restaurant, foods)
+  }
+  return [...byRestaurant.entries()]
+    .map(([restaurant, foods]) => ({ restaurant, foods }))
+    .sort((first, second) => second.foods.length - first.foods.length)
+}
